@@ -388,23 +388,125 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
 .alb .tabs button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .alb .tabs select{font:inherit;font-size:13.5px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;background:var(--surface);color:var(--ink)}
 .alb .note{color:var(--muted);font-size:13px;margin:8px 0 0}
-.alb .admin{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;display:grid;gap:10px}
+/* لوحة المشتركين */
+.alb .admin{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;display:grid;gap:12px}
+.alb .adm-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .alb .admin h2{margin:0;font-size:19px;font-weight:800}
-.alb .admin #al-ms{font:inherit;border:1px solid var(--line);border-radius:9px;padding:7px 10px;background:var(--bg);color:var(--ink);max-width:360px}
-.alb .mlist{display:grid;max-height:520px;overflow:auto}
-.alb .mrow{display:grid;grid-template-columns:minmax(0,1.6fr) 80px 80px 150px minmax(0,1fr) auto;gap:10px;align-items:end;padding:10px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+.alb .admin h2 .num{font-size:14px;color:var(--muted);font-weight:600}
+.alb .adm-sum{display:flex;gap:6px;flex-wrap:wrap}
+.alb .adm-sum span,.alb .ms,.subp{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--sunk);color:var(--muted)}
+.alb .on{color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.alb .warn{color:#9a6a12;background:color-mix(in srgb,var(--gold) 18%,transparent)}
+.alb .bad{color:#b3261e;background:color-mix(in srgb,#b3261e 11%,transparent)}
+:root[data-theme="dark"] .alb .warn{color:var(--gold)} :root[data-theme="dark"] .alb .bad{color:#f2a19a}
+.alb #al-ms{font:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:var(--bg);color:var(--ink);max-width:360px}
+.alb .mlist{display:grid;max-height:640px;overflow:auto;border-top:1px solid var(--line)}
+.alb .mrow{display:grid;gap:8px;padding:12px 2px;border-bottom:1px solid var(--line)}
 .alb .mrow[hidden]{display:none}
-.alb .mrow .em{font-weight:700;overflow-wrap:anywhere;align-self:center}
-.alb .mrow .ms{align-self:center;font-weight:700;color:var(--warn);font-size:12.5px}
-.alb .mrow .ms.on{color:var(--brand)}
-.alb .mrow label{display:grid;gap:2px;font-size:12px;font-weight:700;color:var(--muted)}
-.alb .mrow label.ck{display:flex;gap:6px;align-items:center;align-self:center;color:var(--ink);font-size:13.5px}
-.alb .mrow input:not([type=checkbox]){font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;background:var(--bg);color:var(--ink);min-width:0}
-.alb .mrow .pri{height:34px}
-@media (max-width:700px){
-  .alb .mrow{grid-template-columns:1fr 1fr}
-  .alb .mrow .em{grid-column:1/-1}
+.alb .m1{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.alb .m1 .em{font-weight:700;font-size:14.5px;overflow-wrap:anywhere}
+.alb .m1 .mu{font-size:12.5px;color:var(--muted)}
+.alb .m2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.alb .m2 .ql{font-size:12.5px;color:var(--muted);font-weight:600;margin-inline-end:2px}
+.alb .qb{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;height:32px;padding:0 11px;font-weight:700;font-size:12.5px}
+.alb .qb:hover{border-color:var(--brand);color:var(--brand)}
+.alb .qb.stop{color:#b3261e} .alb .qb.stop:hover{border-color:#b3261e}
+.alb .qb:disabled{opacity:.5}
+.alb .m3 summary{font-size:12.5px;color:var(--muted);cursor:pointer;width:max-content}
+.alb .m3b{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}
+.alb .m3b label{display:grid;gap:3px;font-size:12px;font-weight:700;color:var(--muted)}
+.alb .m3b input{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;background:var(--bg);color:var(--ink)}
+.alb .m3b .pri{height:34px}
+.subp{display:inline-block;margin-top:6px}
+.alb .acct .subp.on{color:var(--brand);background:color-mix(in srgb,var(--brand) 12%,transparent)}
+.alb .acct .subp.warn{color:#9a6a12;background:color-mix(in srgb,var(--gold) 18%,transparent)}
 
+/* شريط تنبيه الاشتراك */
+.subnote{background:color-mix(in srgb,var(--gold) 16%,var(--surface));border-bottom:1px solid color-mix(in srgb,var(--gold) 40%,transparent);color:var(--ink)}
+.subnote.bad{background:color-mix(in srgb,#b3261e 10%,var(--surface));border-bottom-color:color-mix(in srgb,#b3261e 35%,transparent)}
+.subnote .wrap{display:flex;gap:12px;align-items:center;padding-top:10px;padding-bottom:10px}
+.subnote p{margin:0;flex:1;font-size:14px;font-weight:600;line-height:1.6}
+.subnote .ic{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;background:var(--gold);color:#1b1407}
+.subnote.bad .ic{background:#b3261e;color:#fff}
+.subnote button{flex:none;border:0;background:none;color:var(--muted);font-size:15px;width:32px;height:32px;border-radius:8px}
+.subnote button:hover{background:rgb(0 0 0/.06)}
+
+/* زر واتساب */
+.wa{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:11px;background:#1f9d55;color:#fff;font-weight:800;text-decoration:none;font-size:14px;height:42px;padding:0 16px;white-space:nowrap}
+.wa:hover{background:#178a49}
+.wa.big{height:48px;width:100%;font-size:15px;margin-bottom:10px}
+.wa.sm{height:34px;font-size:13px;padding:0 12px;border-radius:9px;flex:none}
+.wa.link{background:none;color:#1f9d55;height:auto;padding:2px 0;font-size:13px;gap:5px}
+.wa.link:hover{background:none;text-decoration:underline}
+:root[data-theme="dark"] .wa.link{color:#4cc985}
+.au-foot .up{display:none} .auth-main.is-up .au-foot .up{display:inline} .auth-main.is-up .au-foot .in{display:none}
+.au-foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px}
+@media (max-width:600px){.subnote .wrap{flex-wrap:wrap}.subnote p{flex-basis:calc(100% - 80px)}}
+
+/* صفحة الدخول */
+.authpg{padding-top:40px;padding-bottom:64px}
+.auth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);max-width:940px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:20px;overflow:hidden;box-shadow:var(--shadow)}
+.auth.single{grid-template-columns:1fr;max-width:520px}
+.auth-side{position:relative;background:var(--hero);color:var(--hero-ink);padding:44px 38px;display:flex;flex-direction:column;gap:14px}
+.auth-side::after{content:"";position:absolute;top:0;bottom:0;inset-inline-start:-6px;width:12px;background:radial-gradient(circle,var(--surface) 4px,transparent 4.5px) 0 0/12px 14px repeat-y}
+.auth-stamp{width:54px;height:54px;display:grid;place-items:center;background:var(--gold);border-radius:3px;box-shadow:0 0 0 3px var(--hero),0 0 0 5px var(--gold);outline:2px dashed rgb(11 58 51/.45);outline-offset:-7px;margin:5px}
+.auth-stamp b{font-size:24px;font-weight:800;color:var(--hero)}
+.auth-side h2{margin:6px 0 0;font-size:30px;font-weight:800;letter-spacing:-.01em}
+.auth-side>p{margin:0;color:var(--hero-muted);font-size:15px;line-height:1.7}
+.auth-side ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:14px}
+.auth-side li{position:relative;padding-inline-start:30px;font-size:14.5px;line-height:1.7}
+.auth-side li::before{content:"";position:absolute;inset-inline-start:0;top:4px;width:18px;height:18px;border-radius:50%;background:var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%230b3a33' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+.auth-side small{margin-top:auto;padding-top:18px;color:var(--hero-muted);font-size:12.5px;line-height:1.6;border-top:1px solid rgb(255 255 255/.12)}
+.auth-main{padding:40px 44px;display:flex;flex-direction:column;gap:6px}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--sunk);border-radius:12px;padding:4px;margin-bottom:22px}
+.auth-tabs button{border:0;background:none;border-radius:9px;height:38px;font-weight:700;font-size:14px;color:var(--muted)}
+.auth-tabs button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-sm)}
+.auth-main h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.01em}
+.au-sub{margin:4px 0 18px;color:var(--muted);font-size:14.5px;line-height:1.7}
+#al-f{display:grid;gap:14px}
+.fld{display:grid;gap:6px;font-size:13.5px;font-weight:700;color:var(--ink)}
+.fld input{font:inherit;font-size:15px;font-weight:500;height:46px;border:1px solid var(--line);border-radius:11px;padding:0 14px;background:var(--bg);color:var(--ink);width:100%;transition:border-color .15s,box-shadow .15s}
+.fld input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 20%,transparent)}
+.fld input::placeholder{color:var(--faint)}
+.pw{position:relative}
+.pw input{padding-inline-start:46px}
+.pw .eye{position:absolute;top:50%;left:6px;transform:translateY(-50%);width:36px;height:36px;border:0;background:none;color:var(--faint);border-radius:8px;display:grid;place-items:center}
+.pw .eye:hover{color:var(--ink);background:var(--sunk)}
+.pw .eye .x{display:none} .pw .eye[aria-pressed="true"] .x{display:inline} .pw .eye[aria-pressed="true"] .o{display:none}
+.pw input{padding-left:46px;padding-right:14px}
+.auth-main .fld.up,.auth-main .fld-hint.up{display:none} .auth-main.is-up .fld.up{display:grid} .auth-main.is-up .fld-hint.up{display:block}
+.fld-hint{margin:-6px 0 0;font-size:12.5px;color:var(--faint)}
+.au-msg{display:none;border-radius:10px;padding:10px 13px;font-size:13.5px;font-weight:600;line-height:1.6}
+.au-msg.show{display:block}
+.au-msg.err{background:color-mix(in srgb,#b3261e 10%,transparent);color:#b3261e}
+.au-msg.ok{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand)}
+.au-msg.info{background:var(--sunk);color:var(--muted)}
+:root[data-theme="dark"] .au-msg.err{color:#f2a19a}
+.au-go{height:48px;border:0;border-radius:11px;background:var(--brand);color:var(--brand-ink);font-weight:800;font-size:15px;margin-top:4px;width:100%}
+.au-go:hover{filter:brightness(1.08)}
+.au-go:disabled{opacity:.7;cursor:progress}
+.au-switch{margin:16px 0 0;text-align:center;color:var(--muted);font-size:14px}
+.au-switch button{border:0;background:none;color:var(--brand);font-weight:800;font-size:14px;padding:4px}
+.au-switch button:hover{text-decoration:underline}
+.au-foot{margin:6px 0 0;text-align:center;color:var(--faint);font-size:12.5px}
+.sub-ic{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:900;background:color-mix(in srgb,var(--gold) 22%,transparent);color:#9a6a12;margin-bottom:10px}
+.sub-ic.bad{background:color-mix(in srgb,#b3261e 12%,transparent);color:#b3261e}
+.sub-dl{margin:0 0 18px;display:grid;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.sub-dl div{display:flex;justify-content:space-between;gap:12px;padding:11px 14px;font-size:14px}
+.sub-dl div+div{border-top:1px solid var(--line)}
+.sub-dl dt{color:var(--muted)} .sub-dl dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+@media (max-width:760px){
+  .authpg{padding-top:18px}
+  .auth{grid-template-columns:1fr;border-radius:16px}
+  .auth-side{padding:24px 22px;gap:8px}
+  .auth-side::after{display:none}
+  .auth-side ul,.auth-side small{display:none}
+  .auth-side h2{font-size:22px}
+  .auth-stamp{display:none}
+  .auth-main{padding:24px 20px}
+}
+@media (max-width:700px){
+    
   .albbtn{height:36px;padding:0 10px}
   .alb .acct form{grid-template-columns:1fr}
   .alb .prow{grid-template-columns:1fr 70px;gap:6px 10px}
@@ -1324,12 +1426,12 @@ async function initCloud(){
 }
 async function setUser(u){
   user=u; plan=null;
-  if(!u){ ALB={}; updBtn(); rerender(); return }
+  if(!u){ ALB={}; authMode='in'; updBtn(); rerender(); return }
   plan=lsGet('syr-album-plan:'+u.id); ALB=lsGet(key())||{}; updBtn(); rerender();
   try{
     const [m,a]=await Promise.all([sb.from('members').select('active,until').eq('user_id',u.id).maybeSingle(),sb.from('admins').select('user_id').eq('user_id',u.id).maybeSingle()]);
     if(m.error) throw m.error;
-    const today=new Date().toISOString().slice(0,10), md=m.data||{};
+    const today=todayS(), md=m.data||{};
     plan={admin:!!(a.data&&!a.error), active:!!md.active, until:md.until||null};
     plan.member=plan.admin||(plan.active&&(!plan.until||plan.until>=today));
     lsSet('syr-album-plan:'+u.id,plan); updBtn(); rerender();
@@ -1354,7 +1456,7 @@ function rerender(){ if(typeof M==="undefined"||!M) return; if($('#lb').hidden){
 window.albEditOK=()=>!CLOUD||!!(user&&plan&&plan.admin);
 window.albGateEdit=function(){ if(!CLOUD) return; const ok=albEditOK();
   editAllowed=ok; $('#editbtn').hidden=!ok; if(!ok&&editing) setEditing(false); setTopH() };
-function updBtn(){ try{ albGateEdit() }catch(e){} const b=$('#albbtn'); if(!b) return; const n=Object.values(ALB).filter(e=>e.s==='have').length;
+function updBtn(){ try{ albGateEdit() }catch(e){} try{ subBanner() }catch(e){} const b=$('#albbtn'); if(!b) return; const n=Object.values(ALB).filter(e=>e.s==='have').length;
   if(!user){ b.textContent='تسجيل الدخول'; b.title='سجّل الدخول لاستخدام ألبومي'; return }
   if(!ON()){ b.textContent='حسابي'; b.title='مسجّل الدخول: '+(user.email||''); return }
   b.innerHTML='<span class="dot" aria-hidden="true"></span>ألبومي'+(n?` <span class="num">(${n.toLocaleString('en')})</span>`:'');
@@ -1442,7 +1544,7 @@ window.showAlbum=function(){
   const qty=ents.reduce((a,[id,e])=>a+(e.s==='have'&&stampById(id)?(e.q||1):0),0);
   const kinds=KORDER.filter(k=>KIND[k]&&kindBooks(k).some(b=>b.cnt));
   const acct=!CLOUD?`<p>ألبومك محفوظ في هذا المتصفح على هذا الجهاز فقط. احفظ نسخة منه بزر «تصدير»، أو فعّل الحسابات ليُحفظ في حسابك ويظهر على أي جهاز.</p>${btns()}`
-    :user?`<p>مسجّل الدخول باسم <b dir="ltr">${esc(user.email||'')}</b>. ألبومك محفوظ في حسابك ويظهر على أي جهاز تسجّل الدخول منه.</p>${btns('<button class="pbtn" id="al-out">تسجيل الخروج</button>')}`
+    :user?`<p>مسجّل الدخول باسم <b dir="ltr">${esc(user.email||'')}</b>.<br>${subLine()}</p>${btns('<button class="pbtn" id="al-out">تسجيل الخروج</button>')}`
     :`<form id="al-f" autocomplete="on"><input id="al-e" type="email" required placeholder="البريد الإلكتروني" autocomplete="email" dir="ltr"><input id="al-p" type="password" required minlength="6" placeholder="كلمة المرور (6 أحرف على الأقل)" autocomplete="current-password" dir="ltr"><button class="pri" type="submit">تسجيل الدخول</button><button class="pbtn" type="button" id="al-up">إنشاء حساب</button><p class="msg" id="al-m"></p></form>
       <p>${sb?'':'جارٍ الاتصال بخدمة الحسابات… '}الطوابع التي تضيفها قبل تسجيل الدخول تُحفظ على هذا الجهاز، وتُنقل إلى حسابك عند تسجيل الدخول.</p>${btns()}`;
   const missBooks=M.books.filter(b=>b.cnt); if(missB==null||!M.bookBy[missB]) missB=(missBooks.find(b=>C.b[b.i])||missBooks[0]||{}).i;
@@ -1466,61 +1568,181 @@ window.showAlbum=function(){
   if(!list.length){ $('#albbody').innerHTML=`<p class="empty">${tab==='have'?'لم تضف أي طابع بعد. افتح أي قسم واضغط زر ＋ على الطابع، أو افتح الطابع واختر «عندي».':tab==='want'?'قائمة الرغبات فارغة. افتح أي طابع واختر «أبحث عنه».':'اكتملت مجموعتك في هذا الكتالوج.'}</p>`; return }
   renderStamps($('#albbody'),list,{catSep:true});
 };
+/* ---------- تواريخ الاشتراك ---------- */
+const pad2=n=>String(n).padStart(2,'0');
+const fmtD=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const todayS=()=>fmtD(new Date());
+const daysLeft=u=>u?Math.round((new Date(u+'T00:00:00')-new Date(todayS()+'T00:00:00'))/864e5):null;
+function addMonths(base,n){ const d=new Date(base+'T00:00:00'), day=d.getDate(); d.setMonth(d.getMonth()+n); if(d.getDate()<day) d.setDate(0); return fmtD(d) }
+const dayWord=n=>n===1?'يوم واحد':n===2?'يومان':n<=10?n+' أيام':n+' يوماً';
+const leftTxt=n=>n<0?'منتهٍ':n===0?'ينتهي اليوم':'باقٍ '+dayWord(n);
+const arDate=u=>{ try{ return new Date(u+'T00:00:00').toLocaleDateString('ar-SY-u-nu-latn',{day:'numeric',month:'long',year:'numeric'}) }catch(e){ return u } };
+function subState(){ if(!user||!plan) return null; if(plan.admin) return {k:'admin'};
+  if(!plan.active) return {k:'pending'}; if(!plan.until) return {k:'forever'};
+  const n=daysLeft(plan.until); return {k:n<0?'expired':'active',n,until:plan.until} }
+
+/* ---------- التواصل وواتساب ---------- */
+const WA_DEFAULT='201090142951', CT_DEFAULT='+20 109 014 2951';
+const contactTxt=()=>SB_CFG.contact?String(SB_CFG.contact):CT_DEFAULT;
+const waNum=()=>String(SB_CFG.whatsapp||WA_DEFAULT).replace(/\D/g,'');
+const WA_IC='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c.2-.5.6-.6.9-.6h.5c.2 0 .4.1.5.4l.7 1.6c.1.3 0 .5-.1.7l-.5.6c-.1.1-.1.3 0 .5.6 1 1.4 1.8 2.4 2.3.2.1.4.1.5 0l.6-.6c.2-.2.4-.2.7-.1l1.5.7c.3.1.4.3.4.6v.4c0 .4-.2.8-.6 1-.7.4-1.6.5-2.6.1-2.1-.8-3.9-2.6-4.7-4.7-.4-1-.4-1.9-.1-2.6z" fill="currentColor" stroke="none"/></svg>';
+function waLink(text){ return 'https://wa.me/'+waNum()+'?text='+encodeURIComponent(text) }
+function waBtn(text,label,cls){ return `<a class="wa ${cls||''}" href="${waLink(text)}" target="_blank" rel="noopener">${WA_IC}<span>${label||'تواصل عبر واتساب'}</span></a>` }
+const waMsg=k=>{ const em=user&&user.email?' حسابي: '+user.email:'';
+  return k==='expired'?'مرحباً، أريد تجديد اشتراكي في خدمة «ألبومي» على موقع الطوابع السورية.'+em
+    :k==='pending'?'مرحباً، أريد الاشتراك في خدمة «ألبومي» على موقع الطوابع السورية.'+em
+    :k==='renew'?'مرحباً، أريد تجديد اشتراكي في خدمة «ألبومي» قبل انتهائه.'+em
+    :'مرحباً، أحتاج مساعدة في حسابي على موقع الطوابع السورية.' };
+
+/* شريط تنبيه الاشتراك تحت الرأس */
+function subBanner(){
+  document.getElementById('subnote')?.remove(); const st=subState(); if(!st) return;
+  let msg='', cls='';
+  if(st.k==='expired'){ msg='لقد انتهى اشتراكك في خدمة «ألبومي» بتاريخ '+arDate(st.until)+'. جدّد اشتراكك ليعود ألبومك كما تركته.'; cls='bad' }
+  else if(st.k==='active'&&st.n<=7){ msg=(st.n===0?'ينتهي اشتراكك في خدمة «ألبومي» اليوم.':'سينتهي اشتراكك في خدمة «ألبومي» بعد '+dayWord(st.n)+'، في '+arDate(st.until)+'.')+' جدّد اشتراكك حتى لا تتوقف الخدمة.'; cls='warn' }
+  if(!msg) return;
+  const key='subnote:'+st.k+':'+st.until+':'+todayS(); try{ if(sessionStorage.getItem(key)) return }catch(e){}
+  const el=document.createElement('div'); el.id='subnote'; el.className='subnote '+cls; el.setAttribute('role','status');
+  el.innerHTML=`<div class="wrap"><span class="ic" aria-hidden="true">${cls==='bad'?'!':'⏳'}</span><p>${esc(msg)}</p>${waBtn(waMsg(cls==='bad'?'expired':'renew'),'جدّد عبر واتساب','sm')}<button type="button" aria-label="إغلاق">✕</button></div>`;
+  el.querySelector('button').onclick=()=>{ try{ sessionStorage.setItem(key,'1') }catch(e){} el.remove() };
+  const top=document.querySelector('.top'); top?top.after(el):document.body.prepend(el);
+}
+
+/* ---------- صفحة الدخول وإنشاء الحساب ---------- */
+const EYE='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="o" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle class="o" cx="12" cy="12" r="3"/><path class="x" d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+let authMode='in';
 function showLogin(){
   view={kind:'album'}; document.body.classList.remove('home');
-  $('#app').innerHTML=`<div class="wrap alb">
-    <div class="crumbs"><button data-h="">الرئيسية</button><span>/</span><span>تسجيل الدخول</span></div>
-    <div class="phead"><div><h1>تسجيل الدخول إلى ألبومي</h1><p>سجّل الدخول لتعلّم طوابعك بأحرف الحالة <bdi>M</bdi> و<bdi>H</bdi> و<bdi>U</bdi>، وتتابع ما ينقص مجموعتك، ويُحفظ ألبومك في حسابك على أي جهاز.</p></div></div>
-    <div class="acct">${CLOUD?`<form id="al-f" autocomplete="on"><input id="al-e" type="email" required placeholder="البريد الإلكتروني" autocomplete="email" dir="ltr"><input id="al-p" type="password" required minlength="6" placeholder="كلمة المرور (6 أحرف على الأقل)" autocomplete="current-password" dir="ltr"><button class="pri" type="submit">تسجيل الدخول</button><button class="pbtn" type="button" id="al-up">إنشاء حساب</button><p class="msg" id="al-m"></p></form>${sb?'':'<p>جارٍ الاتصال بخدمة الحسابات…</p>'}`
-      :'<p>خدمة الحسابات غير مفعّلة بعد. يجب إضافة إعدادات الحسابات في الملف data/config.js.</p>'}</div></div>`;
-  $('#app').querySelectorAll('[data-h]').forEach(x=>x.onclick=()=>go(x.dataset.h));
-  if(CLOUD) wireAcct();
+  const pw=(id,ac)=>`<div class="pw"><input id="${id}" type="password" dir="ltr" autocomplete="${ac}" minlength="6" required><button type="button" class="eye" data-eye="${id}" aria-label="إظهار كلمة المرور" aria-pressed="false">${EYE}</button></div>`;
+  $('#app').innerHTML=`<div class="wrap authpg"><div class="auth">
+    <aside class="auth-side">
+      <span class="auth-stamp" aria-hidden="true"><b>ط</b></span>
+      <h2>ألبومي</h2>
+      <p>ألبومك الشخصي داخل كتالوج الطوابع السورية.</p>
+      <ul>
+        <li>علّم كل طابع بحالته: <bdi>M</bdi> جديد، <bdi>H</bdi> بأثر مفصلة، <bdi>U</bdi> مستعمل.</li>
+        <li>اعرف ما ينقص مجموعتك في كل فترة وكتالوج.</li>
+        <li>ألبومك محفوظ في حسابك ويظهر على كل أجهزتك.</li>
+      </ul>
+      <small>الخدمة متاحة للمشتركين. بعد إنشاء الحساب تُفعّله إدارة الموقع.</small>
+    </aside>
+    <section class="auth-main">
+      ${CLOUD?`<div class="auth-tabs" role="tablist" aria-label="الدخول أو إنشاء حساب">
+        <button type="button" role="tab" data-m="in">تسجيل الدخول</button><button type="button" role="tab" data-m="up">إنشاء حساب</button></div>
+      <h1 id="au-h"></h1><p class="au-sub" id="au-s"></p>
+      <form id="al-f" novalidate>
+        <label class="fld"><span>البريد الإلكتروني</span><input id="al-e" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@example.com" required></label>
+        <label class="fld"><span>كلمة المرور</span>${pw('al-p','current-password')}</label>
+        <label class="fld up"><span>تأكيد كلمة المرور</span>${pw('al-p2','new-password')}</label>
+        <p class="fld-hint up">6 أحرف على الأقل.</p>
+        <div class="au-msg" id="al-m" role="alert"></div>
+        <button class="au-go" type="submit" id="al-go"></button>
+      </form>
+      <p class="au-switch"><span id="au-q"></span> <button type="button" id="au-sw"></button></p>
+      <div class="au-foot"><span class="in">نسيت كلمة المرور؟</span><span class="up">تريد الاشتراك أو لديك سؤال؟</span> ${waBtn(waMsg('help'),'تواصل معنا عبر واتساب','link')}</div>`
+      :`<h1>تسجيل الدخول</h1><p class="au-sub">خدمة الحسابات غير مفعّلة بعد. يجب إضافة إعدادات الحسابات في الملف <bdi dir="ltr">data/config.js</bdi>.</p>`}
+    </section></div></div>`;
+  if(!CLOUD) return;
+  $('#app').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>setAuthMode(b.dataset.m));
+  $('#au-sw').onclick=()=>setAuthMode(authMode==='in'?'up':'in');
+  $('#app').querySelectorAll('[data-eye]').forEach(b=>b.onclick=()=>{ const on=b.getAttribute('aria-pressed')!=='true';
+    $('#app').querySelectorAll('[data-eye]').forEach(x=>{ x.setAttribute('aria-pressed',String(on)); x.setAttribute('aria-label',on?'إخفاء كلمة المرور':'إظهار كلمة المرور'); document.getElementById(x.dataset.eye).type=on?'text':'password' }) });
+  $('#al-f').onsubmit=e=>{ e.preventDefault(); doAuth() };
+  setAuthMode(authMode);
+  if(!sb) setMsg('جارٍ الاتصال بخدمة الحسابات…','info');
 }
+function setAuthMode(m){
+  authMode=m; const up=m==='up', box=$('.auth-main'); if(!box) return;
+  box.classList.toggle('is-up',up);
+  box.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.m===m)));
+  $('#au-h').textContent=up?'أنشئ حسابك':'أهلاً بعودتك';
+  $('#au-s').textContent=up?'أنشئ حساباً بالبريد الإلكتروني، ثم تواصل مع إدارة الموقع لتفعيل اشتراكك.':'سجّل الدخول للوصول إلى ألبومك.';
+  $('#al-go').textContent=up?'إنشاء الحساب':'تسجيل الدخول';
+  $('#au-q').textContent=up?'لديك حساب؟':'ليس لديك حساب؟';
+  $('#au-sw').textContent=up?'سجّل الدخول':'أنشئ حساباً';
+  $('#al-p').autocomplete=up?'new-password':'current-password'; $('#al-p2').required=up;
+  setMsg('');
+}
+function setMsg(t,k){ const m=$('#al-m'); if(!m) return; m.textContent=t||''; m.className='au-msg'+(t?' show '+(k||'err'):'') }
+async function doAuth(){
+  if(!sb){ setMsg('خدمة الحسابات غير متاحة الآن. تأكد من الاتصال بالإنترنت ثم أعد تحميل الصفحة.'); return }
+  const up=authMode==='up', email=$('#al-e').value.trim(), password=$('#al-p').value;
+  if(!/^\S+@\S+\.\S+$/.test(email)){ setMsg('اكتب بريداً إلكترونياً صحيحاً.'); $('#al-e').focus(); return }
+  if(password.length<6){ setMsg('كلمة المرور يجب أن تكون 6 أحرف على الأقل.'); $('#al-p').focus(); return }
+  if(up&&password!==$('#al-p2').value){ setMsg('كلمتا المرور غير متطابقتين.'); $('#al-p2').focus(); return }
+  const go=$('#al-go'), lbl=go.textContent; go.disabled=true; go.classList.add('busy'); go.textContent=up?'جارٍ إنشاء الحساب…':'جارٍ تسجيل الدخول…'; setMsg('');
+  let r; try{ r=up?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password}) }catch(err){ r={error:{message:String(err&&err.message||err)}} }
+  if(go.isConnected){ go.disabled=false; go.classList.remove('busy'); go.textContent=lbl }
+  if(r.error){ const t=r.error.message||'';
+    setMsg(/Invalid login/i.test(t)?'البريد الإلكتروني أو كلمة المرور غير صحيحة.'
+      :/already registered|already exists/i.test(t)?'هذا البريد مسجّل من قبل. سجّل الدخول بدلاً من ذلك.'
+      :/not confirmed|confirm/i.test(t)?'لم يُؤكَّد البريد بعد. افتح رسالة التأكيد في بريدك ثم سجّل الدخول.'
+      :/rate|seconds|too many/i.test(t)?'محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.'
+      :/signups? not allowed|disabled/i.test(t)?'إنشاء الحسابات متوقف حالياً.'
+      :/fetch|network/i.test(t)?'تعذّر الاتصال. تأكد من الإنترنت ثم أعد المحاولة.'
+      :'تعذّر الإكمال: '+t); return }
+  if(up&&!r.data.session){ setMsg('أُنشئ الحساب. افتح رسالة التأكيد في بريدك، ثم عد إلى هنا وسجّل الدخول.','ok'); setAuthMode('in'); setMsg('أُنشئ الحساب. افتح رسالة التأكيد في بريدك، ثم سجّل الدخول.','ok'); return }
+  toast(up?'أُنشئ حسابك وسُجّل دخولك':'تم تسجيل الدخول');
+}
+
+/* ---------- صفحة الحساب غير المفعّل أو المنتهي ---------- */
 function showPending(){
   view={kind:'album'}; document.body.classList.remove('home');
-  const exp=plan&&plan.active&&plan.until, ct=SB_CFG.contact?String(SB_CFG.contact):'';
-  $('#app').innerHTML=`<div class="wrap alb">
-    <div class="crumbs"><button data-h="">الرئيسية</button><span>/</span><span>حسابي</span></div>
-    <div class="phead"><div><h1>${plan?(exp?'انتهى اشتراكك':'حسابك بانتظار التفعيل'):'جارٍ التحقق من اشتراكك…'}</h1>
-      <p>${plan?(exp?'انتهى اشتراكك في خدمة «ألبومي» بتاريخ <bdi class="num">'+esc(plan.until)+'</bdi>. جدّد الاشتراك ليعود ألبومك كما تركته.':'خدمة «ألبومي» متاحة للمشتركين فقط. بعد دفع الاشتراك تُفعّل إدارة الموقع حسابك، وتظهر لك أزرار <bdi>M</bdi> و<bdi>H</bdi> و<bdi>U</bdi> على كل طابع.'):''}</p></div></div>
-    <div class="acct"><p>مسجّل الدخول باسم <b dir="ltr">${esc(user.email||'')}</b>${ct?'<br>للاشتراك: <b>'+esc(ct)+'</b>':''}</p><div class="btns"><button class="pbtn" id="al-re">تحقّق مرة أخرى</button><button class="pbtn" id="al-out">تسجيل الخروج</button></div></div></div>`;
-  $('#app').querySelectorAll('[data-h]').forEach(x=>x.onclick=()=>go(x.dataset.h));
-  $('#al-re').onclick=()=>setUser(user);
+  const st=subState()||{k:'checking'}, ct=contactTxt();
+  const T2={checking:['جارٍ التحقق من اشتراكك…',''],
+    expired:['لقد انتهى اشتراكك','انتهى اشتراكك في خدمة «ألبومي» بتاريخ '+(st.until?arDate(st.until):'')+'. طوابعك محفوظة، وتعود كما تركتها فور تجديد الاشتراك.'],
+    pending:['حسابك بانتظار التفعيل','خدمة «ألبومي» متاحة للمشتركين. بعد دفع الاشتراك تُفعّل إدارة الموقع حسابك، وتظهر لك أزرار M وH وU على كل طابع.']}[st.k]||['حسابي',''];
+  $('#app').innerHTML=`<div class="wrap authpg"><div class="auth single"><section class="auth-main">
+    <span class="sub-ic ${st.k==='expired'?'bad':''}" aria-hidden="true">${st.k==='expired'?'!':'⏳'}</span>
+    <h1>${T2[0]}</h1><p class="au-sub">${esc(T2[1])}</p>
+    <dl class="sub-dl"><div><dt>الحساب</dt><dd dir="ltr">${esc(user.email||'')}</dd></div>${ct?`<div><dt>${st.k==='expired'?'للتجديد':'للاشتراك'}</dt><dd><bdi dir="ltr">${esc(ct)}</bdi></dd></div>`:''}</dl>
+    ${st.k==='checking'?'':waBtn(waMsg(st.k==='expired'?'expired':'pending'),st.k==='expired'?'جدّد اشتراكك عبر واتساب':'اشترك عبر واتساب','big')}
+    <button class="au-go" id="al-re" type="button">تحقّق من الاشتراك مرة أخرى</button>
+    <p class="au-switch"><button type="button" id="al-out">تسجيل الخروج</button></p>
+  </section></div></div>`;
+  $('#al-re').onclick=async()=>{ const b=$('#al-re'); b.disabled=true; b.textContent='جارٍ التحقق…'; await setUser(user) };
   $('#al-out').onclick=async()=>{ await sb.auth.signOut(); toast('تم تسجيل الخروج') };
 }
+
+/* ---------- لوحة المشتركين للمدير ---------- */
 async function adminPanel(){
   const box=$('#al-admin'); if(!box||!plan||!plan.admin) return;
   box.innerHTML='<h2>المشتركون</h2><p class="note">جارٍ التحميل…</p>';
   const {data,error}=await sb.from('members').select('user_id,email,active,until,note,created_at').order('created_at',{ascending:false});
   if(!box.isConnected) return;
   if(error){ box.innerHTML='<h2>المشتركون</h2><p class="note">تعذّر تحميل قائمة المشتركين: '+esc(error.message||'')+'</p>'; return }
-  const today=new Date().toISOString().slice(0,10);
-  const state=m=>!m.active?'غير مفعّل':(m.until&&m.until<today?'منتهٍ':'مفعّل');
-  box.innerHTML=`<h2>المشتركون <span class="num" style="font-size:14px;color:var(--muted)">(${data.length})</span></h2>
+  const info=m=>{ if(!m.active) return ['غير مفعّل','off']; if(!m.until) return ['دائم','on']; const n=daysLeft(m.until); return n<0?['منتهٍ منذ '+dayWord(-n),'bad']:[leftTxt(n),n<=7?'warn':'on'] };
+  const cnt={on:0,warn:0,bad:0,off:0}; data.forEach(m=>cnt[info(m)[1]]++);
+  box.innerHTML=`<div class="adm-h"><h2>المشتركون <span class="num">(${data.length})</span></h2>
+      <div class="adm-sum"><span class="on">فعّال ${cnt.on}</span><span class="warn">ينتهي قريباً ${cnt.warn}</span><span class="bad">منتهٍ ${cnt.bad}</span><span class="off">غير مفعّل ${cnt.off}</span></div></div>
     <input id="al-ms" type="search" placeholder="ابحث بالبريد الإلكتروني" dir="ltr">
-    <div class="mlist">${data.map(m=>`<div class="mrow" data-u="${esc(m.user_id)}" data-e="${esc((m.email||'').toLowerCase())}">
-      <span class="em" dir="ltr">${esc(m.email||'')}</span><span class="ms ${state(m)==='مفعّل'?'on':''}">${state(m)}</span>
-      <label class="ck"><input type="checkbox" data-f="active" ${m.active?'checked':''}> مفعّل</label>
-      <label>حتى تاريخ<input type="date" data-f="until" value="${esc(m.until||'')}"></label>
-      <label>ملاحظة<input data-f="note" value="${esc(m.note||'')}" maxlength="200" placeholder="مثال: دفع سنة"></label>
-      <button class="pri" data-save>حفظ</button></div>`).join('')||'<p class="note">لا يوجد مستخدمون بعد.</p>'}</div>
-    <p class="note">اترك «حتى تاريخ» فارغاً لاشتراك دائم. عند انتهاء التاريخ تختفي الخدمة عن المشترك تلقائياً، ويبقى ألبومه محفوظاً.</p>`;
+    <div class="mlist">${data.map(m=>{ const [t,c]=info(m); return `<div class="mrow" data-u="${esc(m.user_id)}" data-e="${esc((m.email||'').toLowerCase())}">
+      <div class="m1"><span class="em" dir="ltr">${esc(m.email||'')}</span><span class="ms ${c}">${t}</span>${m.active&&m.until?`<span class="mu">حتى ${arDate(m.until)}</span>`:''}</div>
+      <div class="m2"><span class="ql">تفعيل لمدة:</span>${[[1,'شهر'],[2,'شهرين'],[3,'3 أشهر'],[6,'6 أشهر'],[12,'سنة']].map(([n,l])=>`<button class="qb" data-add="${n}">+ ${l}</button>`).join('')}<button class="qb" data-forever>دائم</button>${m.active?'<button class="qb stop" data-stop>إيقاف</button>':''}</div>
+      <details class="m3"><summary>تعديل يدوي</summary><div class="m3b">
+        <label>ينتهي في<input type="date" data-f="until" value="${esc(m.until||'')}"></label>
+        <label>ملاحظة<input data-f="note" value="${esc(m.note||'')}" maxlength="200" placeholder="مثال: دفع شهرين"></label>
+        <button class="pri" data-save>حفظ</button></div></details></div>` }).join('')||'<p class="note">لا يوجد مستخدمون بعد.</p>'}</div>
+    <p class="note">«+ شهر» يضيف المدة إلى نهاية الاشتراك الحالي إن كان فعّالاً، أو تبدأ من اليوم. يرى المشترك تنبيهاً قبل انتهاء اشتراكه بـ 7 أيام، ورسالة «لقد انتهى اشتراكك» عند انتهائه. يبقى ألبومه محفوظاً.</p>`;
   box.querySelector('#al-ms').oninput=e=>{ const q=e.target.value.trim().toLowerCase(); box.querySelectorAll('.mrow').forEach(r=>r.hidden=!!q&&!r.dataset.e.includes(q)) };
-  box.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{ const r=b.closest('.mrow'), v=f=>r.querySelector(`[data-f="${f}"]`);
-    b.disabled=true; const {error}=await sb.from('members').update({active:v('active').checked,until:v('until').value||null,note:v('note').value.trim()||null}).eq('user_id',r.dataset.u); b.disabled=false;
-    if(error){ toast('تعذّر الحفظ: '+(error.message||'')); return } toast('حُفظ اشتراك '+r.querySelector('.em').textContent); adminPanel() });
+  const byU=Object.fromEntries(data.map(m=>[m.user_id,m]));
+  const iso=t=>'\u2068'+t+'\u2069';
+  const save=async(r,patch,msg)=>{ r.querySelectorAll('button').forEach(b=>b.disabled=true);
+    const {error}=await sb.from('members').update(patch).eq('user_id',r.dataset.u);
+    if(error){ r.querySelectorAll('button').forEach(b=>b.disabled=false); toast('تعذّر الحفظ: '+(error.message||'')); return }
+    toast(msg); adminPanel() };
+  box.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{ const r=b.closest('.mrow'), m=byU[r.dataset.u], n=+b.dataset.add, t=todayS();
+    const base=m.active&&m.until&&m.until>=t?m.until:t, until=addMonths(base,n);
+    save(r,{active:true,until},'فُعّل '+iso(m.email||'')+' حتى '+arDate(until)) });
+  box.querySelectorAll('[data-forever]').forEach(b=>b.onclick=()=>{ const r=b.closest('.mrow'); save(r,{active:true,until:null},'فُعّل اشتراك دائم لـ '+iso(byU[r.dataset.u].email)) });
+  box.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{ const r=b.closest('.mrow'); save(r,{active:false},'أُوقف اشتراك '+iso(byU[r.dataset.u].email)) });
+  box.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>{ const r=b.closest('.mrow'), v=f=>r.querySelector(`[data-f="${f}"]`), u=v('until').value||null;
+    save(r,{active:true,until:u,note:v('note').value.trim()||null},'حُفظ اشتراك '+iso(byU[r.dataset.u].email)) });
 }
+function subLine(){ const st=subState()||{}; if(st.k==='admin') return '<span class="subp on">مدير الموقع</span>'; if(st.k==='forever') return '<span class="subp on">اشتراك دائم</span>';
+  if(st.k==='active') return `<span class="subp ${st.n<=7?'warn':'on'}">اشتراكك فعّال حتى ${arDate(st.until)} — ${leftTxt(st.n)}</span>`; return '' }
 function btns(extra){ return `<div class="btns">${extra||''}<button class="pbtn" id="al-x">تصدير</button><label class="pbtn" style="cursor:pointer">استيراد<input id="al-i" type="file" accept=".json,application/json" hidden></label></div>` }
 function wireAcct(){
-  const f=$('#al-f'), m=$('#al-m');
-  const auth=async up=>{ if(!sb){ m.textContent='خدمة الحسابات غير متاحة الآن. تأكد من الاتصال بالإنترنت ثم أعد تحميل الصفحة.'; return }
-    const email=$('#al-e').value.trim(), password=$('#al-p').value; if(!email||password.length<6){ m.textContent='اكتب البريد الإلكتروني وكلمة مرور من 6 أحرف على الأقل.'; return }
-    m.className='msg'; m.textContent=up?'جارٍ إنشاء الحساب…':'جارٍ تسجيل الدخول…';
-    const r=up?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});
-    if(r.error){ const t=r.error.message||''; m.textContent=/Invalid login/i.test(t)?'البريد الإلكتروني أو كلمة المرور غير صحيحة.':/already registered|already exists/i.test(t)?'هذا البريد مسجّل من قبل. اضغط «تسجيل الدخول».':/confirm/i.test(t)?'لم يُؤكَّد البريد بعد. افتح رسالة التأكيد في بريدك ثم سجّل الدخول.':/rate|seconds/i.test(t)?'محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.':'تعذّر الإكمال: '+t; return }
-    if(up&&!r.data.session){ m.className='msg ok'; m.textContent='أُنشئ الحساب. افتح رسالة التأكيد في بريدك، ثم عد إلى هنا وسجّل الدخول.'; return }
-    toast(up?'أُنشئ حسابك وسُجّل دخولك':'تم تسجيل الدخول') };
-  if(f){ f.onsubmit=e=>{ e.preventDefault(); auth(false) }; $('#al-up').onclick=()=>auth(true) }
   const o=$('#al-out'); if(o) o.onclick=async()=>{ await flush(); await sb.auth.signOut(); toast('تم تسجيل الخروج') };
   if(!$('#al-x')) return;
   $('#al-x').onclick=()=>{ const blob=new Blob([JSON.stringify({type:'syr-album',v:1,at:new Date().toISOString(),items:ALB},null,1)],{type:'application/json'});
@@ -1535,6 +1757,10 @@ updBtn();
 initCloud();
 })();
 </script>
+
+
+
+
 
 
 
