@@ -1,9 +1,5 @@
-/* إعدادات خدمة «ألبومي» (الحسابات وتسجيل الدخول)
-   الصق هنا عنوان مشروع Supabase والمفتاح العام (anon / publishable) فقط.
-   لا تضع هنا أبداً المفتاح السري service_role.
-   contact: طريقة التواصل للاشتراك، تظهر لمن لم يُفعَّل حسابه (رقم واتساب مثلاً). */
 window.__SB = {
-  url: '',
-  key: '',
-  contact: ''
+  url: 'https://ulnzcshcuhbehfciirom.supabase.co',
+  key: 'sb_publishable_5VW7uBWIor4TUa4J77uT9g_06vGNK-W',
+  contact: 'واتساب 09xx xxx xxx'
 };
