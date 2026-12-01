@@ -1887,20 +1887,29 @@
     w.insertBefore(a, b);
   }
   addSelBtn();
+  window.albToggleCard = (x) => {
+    const c = M.catBy[+x.dataset.c];
+    if (!c) return;
+    if (selC.has(c.i)) selC.delete(c.i);
+    else selC.add(c.i);
+    x.classList.toggle("csel-on", selC.has(c.i));
+    updSelBar();
+  };
   document.addEventListener(
     "click",
     (e) => {
       if (!document.body.classList.contains("sel-mode")) return;
-      const x = e.target.closest && e.target.closest("#app .card[data-c]");
+      let x = e.target && e.target.closest ? e.target.closest("#app .card[data-c]") : null;
+      if (!x && document.elementsFromPoint)
+        x =
+          document
+            .elementsFromPoint(e.clientX, e.clientY)
+            .map((el) => el.closest && el.closest("#app .card[data-c]"))
+            .find(Boolean) || null;
       if (!x) return;
       e.preventDefault();
       e.stopPropagation();
-      const c = M.catBy[+x.dataset.c];
-      if (!c) return;
-      if (selC.has(c.i)) selC.delete(c.i);
-      else selC.add(c.i);
-      x.classList.toggle("csel-on", selC.has(c.i));
-      updSelBar();
+      albToggleCard(x);
     },
     true,
   );

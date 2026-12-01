@@ -916,6 +916,11 @@ let dragCat = null;
 function wireCatCards(root) {
   root.querySelectorAll(".card[data-c]").forEach((x) => {
     x.onclick = (e) => {
+      if (document.body.classList.contains("sel-mode") && window.albToggleCard) {
+        e.preventDefault();
+        albToggleCard(x);
+        return;
+      }
       const hit = (sel) =>
         e.target.closest(sel) ||
         (document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : []).find(
