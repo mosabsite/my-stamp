@@ -1,0 +1,76 @@
+# نسخة من تعديلات الموقع على GitHub
+# يعمل كل يوم: ينسخ الطوابع والتعديلات التي أضافها المدير من Supabase إلى ملف Data/edits.js
+# وينزّل صورها إلى مجلد Data/edit-images، فتبقى محفوظة في المستودع ويعمل الموقع بها حتى لو توقف Supabase.
+name: نسخ التعديلات إلى GitHub
+
+on:
+  schedule:
+    - cron: "41 0 * * *"   # الساعة 3:41 فجراً بتوقيت دمشق، كل يوم
+  workflow_dispatch:        # زر تشغيل يدوي من تبويب Actions
+
+permissions:
+  contents: write
+  pages: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: نسخ التعديلات والصور من Supabase
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys, urllib.request
+          data_dir = "Data" if os.path.isdir("Data") else "data"
+          cfg = open(f"{data_dir}/config.js", encoding="utf-8").read()
+          url = re.search(r"url:\s*'([^']+)'", cfg).group(1).rstrip("/")
+          key = re.search(r"key:\s*'([^']+)'", cfg).group(1)
+          headers = {"apikey": key, "Accept": "application/json"}
+          if not key.startswith("sb_"):
+              headers["Authorization"] = "Bearer " + key
+          req = urllib.request.Request(f"{url}/rest/v1/site_edits?select=data&id=eq.main", headers=headers)
+          with urllib.request.urlopen(req, timeout=60) as r:
+              rows = json.load(r)
+          if not rows:
+              print("لا توجد تعديلات في Supabase بعد"); sys.exit(0)
+          ed = rows[0]["data"]
+          prefix = f"{url}/storage/v1/object/public/site-images/"
+          img_dir = f"{data_dir}/edit-images"
+          os.makedirs(img_dir, exist_ok=True)
+          count = 0
+          def fix(o):
+              global count
+              items = o.items() if isinstance(o, dict) else enumerate(o)
+              for k, v in list(items):
+                  if isinstance(v, str) and v.startswith(prefix):
+                      name = v[len(prefix):].replace("/", "_")
+                      path = f"{img_dir}/{name}"
+                      if not os.path.exists(path):
+                          with urllib.request.urlopen(v, timeout=60) as r, open(path, "wb") as f:
+                              f.write(r.read())
+                          count += 1
+                      o[k] = path
+                  elif isinstance(v, (dict, list)):
+                      fix(v)
+          fix(ed)
+          text = "window.__EDITS=" + json.dumps(ed, ensure_ascii=False).replace("<", "\\u003c") + ";\n"
+          with open(f"{data_dir}/edits.js", "w", encoding="utf-8") as f:
+              f.write(text)
+          print("صور جديدة:", count)
+          PY
+
+      - name: حفظ في المستودع
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "sync-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A Data data 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "لا تغييرات"
+          else
+            git commit -m "نسخ التعديلات $(date -u +%F)"
+            git push
+            gh api -X POST "repos/${{ github.repository }}/pages/builds" >/dev/null 2>&1 || true
+          fi
