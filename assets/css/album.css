@@ -1356,3 +1356,56 @@
 .albside .rm:hover {
   text-decoration: underline;
 }
+
+/* تغيير كلمة المرور */
+.alb .cpw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  max-width: 640px;
+}
+.alb .cpw[hidden] {
+  display: none;
+}
+.alb .cpw label {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  flex: 1;
+  min-width: 160px;
+}
+.alb .cpw input {
+  font: inherit;
+  font-size: 14px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 11px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.alb .cpw .pri {
+  height: 40px;
+}
+.alb .cpm {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: #b3261e;
+  min-height: 0;
+}
+.alb .cpm:empty {
+  display: none;
+}
+.alb .pwr {
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}

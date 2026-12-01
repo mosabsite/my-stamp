@@ -629,7 +629,11 @@
     </section>
     <section class="acct2"><h2>حسابي</h2>
       <p><span dir="ltr">${esc(user.email || "")}</span></p>
-      <div class="btns"><button class="pbtn" id="al-x">تنزيل نسخة احتياطية</button><label class="pbtn" style="cursor:pointer">استرجاع نسخة<input id="al-i" type="file" accept=".json,application/json" hidden></label><button class="pbtn" id="al-out">تسجيل الخروج</button></div>
+      <div class="btns"><button class="pbtn" id="al-x">تنزيل نسخة احتياطية</button><label class="pbtn" style="cursor:pointer">استرجاع نسخة<input id="al-i" type="file" accept=".json,application/json" hidden></label><button class="pbtn" id="al-cp" aria-expanded="false">تغيير كلمة المرور</button><button class="pbtn" id="al-out">تسجيل الخروج</button></div>
+      <form class="cpw" id="al-cpf" hidden novalidate>
+        <label>كلمة المرور الجديدة<input id="al-np" type="password" dir="ltr" minlength="6" autocomplete="new-password" required></label>
+        <label>تأكيدها<input id="al-np2" type="password" dir="ltr" minlength="6" autocomplete="new-password" required></label>
+        <button class="pri" type="submit">حفظ كلمة المرور</button><p class="cpm" id="al-cpm" role="alert"></p></form>
     </section></div>`;
     $("#app")
       .querySelectorAll("[data-h]")
@@ -1058,7 +1062,9 @@
       <details class="m3"><summary>تعديل يدوي</summary><div class="m3b">
         <label>ينتهي في<input type="date" data-f="until" value="${esc(m.until || "")}"></label>
         <label>ملاحظة<input data-f="note" value="${esc(m.note || "")}" maxlength="200" placeholder="مثال: دفع شهرين"></label>
-        <button class="pri" data-save>حفظ</button></div></details></div>`;
+        <button class="pri" data-save>حفظ</button></div>
+        <div class="m3b pwr"><label>كلمة مرور جديدة<input data-f="pw" type="text" dir="ltr" minlength="6" autocomplete="off" placeholder="6 أحرف على الأقل"></label>
+        <button class="qb" data-gen type="button">اقترح كلمة</button><button class="pri" data-pw type="button">تعيين كلمة المرور</button></div></details></div>`;
         })
         .join("") || '<p class="note">لا يوجد مستخدمون بعد.</p>'
     }</div>
@@ -1123,6 +1129,41 @@
           save(r, { active: false }, "أُوقف اشتراك " + iso(byU[r.dataset.u].email));
         }),
     );
+    box.querySelectorAll("[data-gen]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const a = "abcdefghjkmnpqrstuvwxyz23456789";
+          let t = "";
+          const r = new Uint32Array(8);
+          crypto.getRandomValues(r);
+          r.forEach((x) => (t += a[x % a.length]));
+          b.closest(".mrow").querySelector('[data-f="pw"]').value = t;
+        }),
+    );
+    box.querySelectorAll("[data-pw]").forEach(
+      (b) =>
+        (b.onclick = async () => {
+          const r = b.closest(".mrow"),
+            m = byU[r.dataset.u],
+            pw = r.querySelector('[data-f="pw"]').value.trim();
+          if (pw.length < 6) {
+            toast("كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+            return;
+          }
+          b.disabled = true;
+          const { error } = await sb.rpc("admin_set_password", { target: r.dataset.u, new_password: pw });
+          b.disabled = false;
+          if (error) {
+            toast(
+              /function|does not exist|schema cache/i.test(error.message || "")
+                ? "شغّل ملف password-reset.sql على Supabase أولاً"
+                : "تعذّر التغيير: " + (error.message || ""),
+            );
+            return;
+          }
+          toast("تغيّرت كلمة مرور " + iso(m.email || "") + ". أرسلها له عبر واتساب");
+        }),
+    );
     box.querySelectorAll("[data-save]").forEach(
       (b) =>
         (b.onclick = () => {
@@ -1149,6 +1190,42 @@
     return `<div class="btns">${extra || ""}<button class="pbtn" id="al-x">تصدير</button><label class="pbtn" style="cursor:pointer">استيراد<input id="al-i" type="file" accept=".json,application/json" hidden></label></div>`;
   }
   function wireAcct() {
+    const cp = $("#al-cp"),
+      cf = $("#al-cpf");
+    if (cp && cf) {
+      cp.onclick = () => {
+        cf.hidden = !cf.hidden;
+        cp.setAttribute("aria-expanded", String(!cf.hidden));
+        if (!cf.hidden) $("#al-np").focus();
+      };
+      cf.onsubmit = async (e) => {
+        e.preventDefault();
+        const a = $("#al-np").value,
+          b = $("#al-np2").value,
+          m = $("#al-cpm");
+        if (a.length < 6) {
+          m.textContent = "كلمة المرور يجب أن تكون 6 أحرف على الأقل.";
+          return;
+        }
+        if (a !== b) {
+          m.textContent = "كلمتا المرور غير متطابقتين.";
+          return;
+        }
+        m.textContent = "جارٍ الحفظ…";
+        const { error } = await sb.auth.updateUser({ password: a });
+        if (error) {
+          m.textContent = /different from the old|same/i.test(error.message || "")
+            ? "اختر كلمة مرور مختلفة عن الحالية."
+            : "تعذّر الحفظ: " + (error.message || "");
+          return;
+        }
+        cf.reset();
+        cf.hidden = true;
+        cp.setAttribute("aria-expanded", "false");
+        m.textContent = "";
+        toast("تغيّرت كلمة المرور");
+      };
+    }
     const o = $("#al-out");
     if (o)
       o.onclick = async () => {
