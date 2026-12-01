@@ -174,6 +174,8 @@ function applyEdits() {
   ED.books = ED.books || {};
   ED.gparent = ED.gparent || {};
   ED.gorder = ED.gorder || {};
+  ED.hide = ED.hide || {};
+  ED.corder = ED.corder || {};
   M.stamps = M.stamps.filter((s) => !s.custom);
   M.cats = M.baseCats.map((c) => Object.assign({}, c));
   M.groups = M.baseGroups.map((g) => Object.assign({}, g));
@@ -339,6 +341,11 @@ function applyEdits() {
     s.year = g.year;
     s.ly = M.groups[g.root].year;
     s.n = norm(s.v + " " + s.c + " " + g.t + " " + g.code);
+    s.hidden = !!(ED.hide[s.id] || M.gpath(s.g).some((x) => ED.hide[M.groups[x].id]));
+    if (s.hidden) {
+      s.cat = -1;
+      s.n = "";
+    }
   });
   M.catBy = {};
   M.cats.forEach((c) => {
@@ -532,8 +539,22 @@ function applyEdits() {
     c.d = T(c.tk + ":d", c.d);
   });
   M.stamps.forEach((s) => {
-    s.n += " " + norm(M.catBy[s.cat] ? M.bookBy[M.catBy[s.cat].b]?.n || "" : "");
+    if (!s.hidden) s.n += " " + norm(M.catBy[s.cat] ? M.bookBy[M.catBy[s.cat].b]?.n || "" : "");
   });
+  {
+    const pos = new Map(M.cats.map((c, i) => [c, i]));
+    const sk = (c) =>
+      c.parent != null ? "c" + catRef(M.catBy[c.parent]) : "b" + c.b + "|" + (c.p || "أقسام مضافة");
+    M.cats.forEach((c) => {
+      const L = ED.corder[sk(c)],
+        k = L ? L.indexOf(catRef(c)) : -1;
+      c.sord = k < 0 ? 1e6 + pos.get(c) : k;
+      c.skey = sk(c);
+    });
+    M.cats.sort((a, b) => a.sord - b.sord);
+    M.cats.forEach((c) => c.kids.sort((a, b) => a.sord - b.sord));
+    M.books.forEach((b) => (b.cats = M.cats.filter((c) => c.b === b.i)));
+  }
 }
 function T(k, d) {
   const v = ED.texts && ED.texts[k];
@@ -936,6 +957,18 @@ function wireCatCards(root) {
       if (ce) {
         e.stopPropagation();
         openCatEdit(M.catBy[+x.dataset.c]);
+        return;
+      }
+      const cm = hit("[data-cmenu]");
+      if (cm && window.openCardMenu) {
+        e.stopPropagation();
+        openCardMenu(M.catBy[+x.dataset.c]);
+        return;
+      }
+      const co = hit("[data-cord]");
+      if (co && window.moveCardOrder) {
+        e.stopPropagation();
+        moveCardOrder(M.catBy[+x.dataset.c], +co.dataset.cord);
         return;
       }
       go("c" + x.dataset.c);
@@ -1531,11 +1564,14 @@ function updSelBar() {
   if (m) parts.push(m === 1 ? "طابع واحد" : `<span class="num">${m}</span> ${m <= 10 ? "طوابع" : "طابعاً"}`);
   if (n)
     parts.push(n === 1 ? "مجموعة واحدة" : `<span class="num">${n}</span> ${n <= 10 ? "مجموعات" : "مجموعة"}`);
-  bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${cn ? '<button class="go" id="sb-cd">نقل البطاقات…</button>' : ""}${m ? '<button class="go" id="sb-st">نقل الطوابع…</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
+  bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${cn ? '<button class="go" id="sb-cd">نقل البطاقات…</button><button class="go" id="sb-cw">جمعها في بطاقة جديدة…</button>' : ""}${m ? '<button class="go" id="sb-st">نقل الطوابع…</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
   if (n)
     $("#sb-go").onclick = () =>
       (window.moveGroupsPick || openGroupMove)([...selG].map((id) => M.gIndex[id]).filter((x) => x != null));
-  if (cn) $("#sb-cd").onclick = () => moveCardsPick(cs);
+  if (cn) {
+    $("#sb-cd").onclick = () => moveCardsPick(cs);
+    $("#sb-cw").onclick = () => wrapCards(cs);
+  }
   if (m)
     $("#sb-st").onclick = () => (window.moveStampsPick || openMove)(M.stamps.filter((s) => selS.has(s.id)));
   $("#sb-clr").onclick = () => {
@@ -1891,7 +1927,7 @@ function bookCard(b, k, nk) {
     <span class="mt"><span class="c num">${b.cnt.toLocaleString("en")} طابع · ${b.cats.length} ${b.cats.length > 2 && b.cats.length < 11 ? "أقسام" : b.cats.length > 10 ? "قسماً" : "قسم"}</span><span class="num">${b.y0 ? `<bdi dir="ltr">${b.y0 === b.y1 ? b.y0 : b.y0 + "–" + b.y1}</bdi>` : ""}</span></span></span></button>`;
 }
 function catCard(c) {
-  return `<button class="card" data-c="${c.i}"${editing ? ' draggable="true"' : ""}>${editing ? `<span class="cmove" data-cmove="${c.i}" role="button" title="نقل البطاقة">نقل</span>` : ""}${c.no ? `<span class="secno num">${c.no}</span>` : ""}${editing ? `<span class="cedit" data-cedit="${c.i}" role="button" title="تعديل القسم أو حذفه" aria-label="تعديل القسم أو حذفه">✎</span>` : ""}<span class="im" ${!c.cover && c.coverK != null ? `data-ck="${c.coverK}"` : ""}>${c.cover ? `<img src="${c.cover}" alt="" loading="lazy">` : c.coverK == null ? '<span class="nocov">لا توجد صور بعد</span>' : ""}</span>
+  return `<button class="card" data-c="${c.i}"${editing ? ' draggable="true"' : ""}>${editing ? `<span class="cbar"><span class="cmenu" data-cmenu="${c.i}" role="button" title="خيارات البطاقة">⋯ خيارات</span><span class="cord" data-cord="-1" role="button" title="تقديم البطاقة" aria-label="تقديم البطاقة">→</span><span class="cord" data-cord="1" role="button" title="تأخير البطاقة" aria-label="تأخير البطاقة">←</span></span>` : ""}${c.no ? `<span class="secno num">${c.no}</span>` : ""}<span class="im" ${!c.cover && c.coverK != null ? `data-ck="${c.coverK}"` : ""}>${c.cover ? `<img src="${c.cover}" alt="" loading="lazy">` : c.coverK == null ? '<span class="nocov">لا توجد صور بعد</span>' : ""}</span>
     <span class="bd"><span class="t"${tx(c.tk + ":n")}>${esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
     <span class="mt"><span class="c num">${(c.tot ?? c.cnt).toLocaleString("en")} طابع${c.kids && c.kids.length ? ` · ${c.kids.length} ${c.kids.length > 2 && c.kids.length < 11 ? "بطاقات" : "بطاقة"}` : ""}</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
 }
