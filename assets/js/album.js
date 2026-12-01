@@ -30,7 +30,8 @@
       .join("");
   };
   let plan = null;
-  const ON = () => !!(user && plan && plan.member);
+  /* بدون إعدادات Supabase (نسخة على الجهاز): ألبومي يعمل محلياً بلا حساب */
+  const ON = () => !CLOUD || !!(user && plan && plan.member);
   let ALB = {},
     sb = null,
     user = null,
@@ -280,7 +281,7 @@
     const b = $("#albbtn");
     if (!b) return;
     const n = Object.values(ALB).filter((e) => e.s === "have").length;
-    if (!user) {
+    if (!user && CLOUD) {
       b.innerHTML = '<span class="hdr-l">تسجيل الدخول</span><span class="hdr-s">دخول</span>';
       b.title = "سجّل الدخول لاستخدام ألبومي";
       return;
@@ -293,7 +294,7 @@
     b.innerHTML =
       '<span class="dot" aria-hidden="true"></span>ألبومي' +
       (n ? ` <span class="num">(${n.toLocaleString("en")})</span>` : "");
-    b.title = "مسجّل الدخول: " + (user.email || "");
+    b.title = user ? "مسجّل الدخول: " + (user.email || "") : "ألبومك على هذا الجهاز";
   }
   $("#admbtn").onclick = () => {
     $("#q").value = "";
@@ -578,7 +579,7 @@
     }
   }).observe(document.getElementById("lb"), { attributes: true, attributeFilter: ["hidden"] });
   window.showAlbum = function () {
-    if (!user) return showLogin();
+    if (CLOUD && !user) return showLogin();
     if (!ON()) return showPending();
     view = { kind: "album" };
     document.body.classList.remove("home");
@@ -630,8 +631,8 @@
       <div id="albbody"></div><p class="note" id="al-cap"></p>
     </section>
     <section class="acct2"><h2>حسابي</h2>
-      <p><span dir="ltr">${esc(user.email || "")}</span></p>
-      <div class="btns"><button class="pbtn" id="al-x">تنزيل نسخة احتياطية</button><label class="pbtn" style="cursor:pointer">استرجاع نسخة<input id="al-i" type="file" accept=".json,application/json" hidden></label><button class="pbtn" id="al-cp" aria-expanded="false">تغيير كلمة المرور</button><button class="pbtn" id="al-out">تسجيل الخروج</button></div>
+      <p>${user ? `<span dir="ltr">${esc(user.email || "")}</span>` : "ألبومك محفوظ في هذا المتصفح على هذا الجهاز. نزّل نسخة احتياطية من وقت لآخر."}</p>
+      <div class="btns"><button class="pbtn" id="al-x">تنزيل نسخة احتياطية</button><label class="pbtn" style="cursor:pointer">استرجاع نسخة<input id="al-i" type="file" accept=".json,application/json" hidden></label>${user ? '<button class="pbtn" id="al-cp" aria-expanded="false">تغيير كلمة المرور</button><button class="pbtn" id="al-out">تسجيل الخروج</button>' : ""}</div>
       <form class="cpw" id="al-cpf" hidden novalidate>
         <label>كلمة المرور الجديدة<input id="al-np" type="password" dir="ltr" minlength="6" autocomplete="new-password" required></label>
         <label>تأكيدها<input id="al-np2" type="password" dir="ltr" minlength="6" autocomplete="new-password" required></label>
@@ -1428,4 +1429,377 @@
 
   updBtn();
   initCloud();
+})();
+
+/* ===== تحرير مبسّط: اضغط الطابع لتعديله، و«⋯ خيارات» للمجموعة، ونقل بالبحث ===== */
+(function () {
+  const RK = "syr-recent-dest";
+  const recent = () => {
+    try {
+      return JSON.parse(localStorage.getItem(RK) || "[]");
+    } catch (e) {
+      return [];
+    }
+  };
+  const pushRecent = (k) => {
+    try {
+      const r = recent().filter((x) => x !== k);
+      r.unshift(k);
+      localStorage.setItem(RK, JSON.stringify(r.slice(0, 6)));
+    } catch (e) {}
+  };
+  const gPath = (gi) => {
+    const g = M.groups[gi],
+      c = M.catBy[g.cat],
+      b = c && M.bookBy[c.b];
+    const up = M.gpath(gi)
+      .slice(0, -1)
+      .map((x) => M.groups[x].t);
+    return {
+      name: (up.length ? up.join(" › ") + " › " : "") + g.t,
+      where: (b ? b.n + " › " : "") + (c ? c.n : ""),
+      y: g.year,
+    };
+  };
+  const live = () => M.groups.map((g, i) => i).filter((i) => M.catBy[M.groups[i].cat]);
+
+  /* لائحة اختيار المكان بالبحث */
+  function pickPlace({ title, who, groups = true, cats = false, exclude = () => false, extra = "", onPick }) {
+    const items = [];
+    if (cats)
+      M.cats.forEach((c) => {
+        const b = M.bookBy[c.b];
+        items.push({
+          k: "c" + c.i,
+          type: "قسم",
+          name: c.n,
+          where: b ? b.n : "",
+          y: "",
+          q: norm((b ? b.n : "") + " " + c.n),
+        });
+      });
+    if (groups)
+      live().forEach((i) => {
+        if (exclude(i)) return;
+        const P = gPath(i);
+        items.push({
+          k: "g" + M.groups[i].id,
+          type: "مجموعة",
+          name: P.name,
+          where: P.where,
+          y: P.y,
+          q: norm(P.where + " " + P.name + " " + P.y),
+        });
+      });
+    const byK = new Map(items.map((x) => [x.k, x])),
+      rec = recent()
+        .map((k) => byK.get(k))
+        .filter(Boolean);
+    const row = (x) =>
+      `<button type="button" data-k="${esc(x.k)}" data-q="${esc(x.q)}"><span class="t">${esc(x.name)}</span><span class="s">${cats ? `<b class="ty">${x.type}</b> ` : ""}${esc(x.where)}${x.y ? " · " + esc(x.y) : ""}</span></button>`;
+    const d = document.createElement("div");
+    d.className = "dlg";
+    d.innerHTML = `<div class="box gpick pp" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${who || ""}
+    <input id="pp-q" type="search" placeholder="اكتب جزءاً من الاسم أو السنة، مثل: معرض دمشق 1975" autocomplete="off">
+    ${rec.length ? `<div class="pp-rec"><span class="lbl">آخر الأماكن:</span>${rec.map((x) => `<button type="button" class="chip" data-k="${esc(x.k)}">${esc(x.name.length > 34 ? x.name.slice(0, 33) + "…" : x.name)}</button>`).join("")}</div>` : ""}
+    <div class="gpk-list" id="pp-l"><p class="pp-hint">ابدأ الكتابة لتظهر الأماكن…</p></div>
+    ${extra}<div class="row"><button type="button" id="pp-x">إلغاء</button></div></div>`;
+    document.body.appendChild(d);
+    const close = () => d.remove(),
+      L = d.querySelector("#pp-l"),
+      q = d.querySelector("#pp-q");
+    q.focus();
+    const show = () => {
+      const v = norm(q.value.trim());
+      if (!v) {
+        L.innerHTML = '<p class="pp-hint">ابدأ الكتابة لتظهر الأماكن…</p>';
+        return;
+      }
+      const ws = v.split(/\s+/);
+      const hits = items.filter((x) => ws.every((w) => x.q.includes(w))).slice(0, 80);
+      L.innerHTML = hits.length ? hits.map(row).join("") : '<p class="pp-hint">لا يوجد مكان بهذا الاسم.</p>';
+    };
+    q.oninput = show;
+    const pick = async (k) => {
+      close();
+      pushRecent(k);
+      try {
+        await onPick(k[0] === "c" ? { cat: M.catBy[+k.slice(1)] } : { gi: M.gIndex[k.slice(1)] });
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    d.addEventListener("click", (e) => {
+      if (e.target === d) return close();
+      const b = e.target.closest("[data-k]");
+      if (b) pick(b.dataset.k);
+      const x = e.target.closest("[data-act]");
+      if (x) {
+        close();
+        x._fn && x._fn();
+      }
+    });
+    d.querySelector("#pp-x").onclick = close;
+    return d;
+  }
+  window.pickPlace = pickPlace;
+
+  /* نقل طوابع إلى مجموعة */
+  function moveStampsPick(list) {
+    const many = list.length > 1,
+      s = list[0],
+      src = picFor(s);
+    const d = pickPlace({
+      title: many ? `نقل ${list.length} طوابع إلى…` : "نقل الطابع إلى…",
+      who: `<div class="who">${!many && src ? `<img src="${src}" alt="">` : ""}<div>${many ? "اختر المجموعة التي ستنتقل إليها الطوابع المحددة." : `<b>${esc(s.v) || "—"}</b><br>الآن في: ${esc(M.groups[s.g].t)}`}</div></div>`,
+      extra: `<div class="row"><button type="button" data-act="adv">مكان غير موجود؟ أنشئ قسماً أو مجموعة جديدة</button>${list.some((x) => x.moved) ? '<button type="button" class="dan" data-act="back">إعادته إلى مكانه الأصلي</button>' : ""}</div>`,
+      exclude: (i) => !many && i === s.g,
+      onPick: async ({ gi }) => {
+        await moveStamps(list, M.groups[gi].id);
+      },
+    });
+    const a = d.querySelector('[data-act="adv"]');
+    a._fn = () => openMove(many ? list : s);
+    const bk = d.querySelector('[data-act="back"]');
+    if (bk)
+      bk._fn = () =>
+        moveStamps(
+          list.filter((x) => x.moved),
+          null,
+        );
+  }
+  window.moveStampsPick = moveStampsPick;
+
+  /* نقل مجموعات إلى قسم أو داخل مجموعة */
+  function moveGroupsPick(gis) {
+    const gs = gis.map((i) => M.groups[i]);
+    pickPlace({
+      title: gis.length > 1 ? `نقل ${gis.length} مجموعات إلى…` : "نقل المجموعة إلى…",
+      who: `<div class="who"><div>${
+        gs.length > 1
+          ? gs
+              .slice(0, 4)
+              .map((g) => "<b>" + esc(g.t) + "</b>")
+              .join("، ") + (gs.length > 4 ? " …" : "")
+          : `<b>${esc(gs[0].t)}</b><br>اختر قسماً لتصبح فيه مجموعة رئيسية، أو مجموعة لتصبح داخلها.`
+      }</div></div>`,
+      cats: true,
+      exclude: (i) => gis.some((g) => i === g || M.gpath(i).includes(g)),
+      extra: gs.some((g) => g.parent != null)
+        ? '<div class="row"><button type="button" data-act="root">إخراجها من المجموعة الأم</button></div>'
+        : "",
+      onPick: async ({ cat, gi }) => {
+        if (cat) {
+          for (const g of gis) {
+            if (M.groups[g].parent != null) await setGroupParent(g, null);
+          }
+          await moveGroups(gis, catRef(cat));
+        } else {
+          for (const g of gis) await setGroupParent(g, gi);
+          selG.clear();
+          updSelBar();
+        }
+      },
+    });
+    const r = document.querySelector('.pp [data-act="root"]');
+    if (r)
+      r._fn = async () => {
+        for (const g of gis) await setGroupParent(g, null);
+      };
+  }
+  window.moveGroupsPick = moveGroupsPick;
+
+  /* لوحة الطابع: تعديل كل شيء من مكان واحد */
+  async function saveTxt(k, v) {
+    if (v == null) delete ED.texts[k];
+    else ED.texts[k] = v;
+    await saveDoc("texts", safeId(k), v == null ? null : { k, v });
+  }
+  window.openStampPanel = function (s, list) {
+    const g = M.groups[s.g],
+      P = gPath(s.g),
+      x = s.custom ? ED.stamps[s.eid] : null;
+    let newImg = null;
+    const cur = picFor(s),
+      notes = (s.f || []).join("\n");
+    const d = document.createElement("div");
+    d.className = "dlg";
+    d.innerHTML = `<div class="box sp" role="dialog" aria-modal="true"><h3>تعديل الطابع</h3>
+    <div class="sp-top"><label class="sp-img" title="تغيير الصورة"><span class="pv">${cur ? `<img src="${cur}" alt="">` : "<span>لا توجد صورة</span>"}</span><span class="sp-ch">تغيير الصورة</span><input id="sp-f" type="file" accept="image/*" hidden></label>
+      <div class="sp-f"><label>القيمة<input id="sp-v" maxlength="80" value="${esc(s.v || "")}" placeholder="مثال: 25 قرش"></label>
+        <label>الرقم في الكتالوج<input id="sp-c" maxlength="40" dir="ltr" value="${esc(s.c || "")}" placeholder="اختياري"></label></div></div>
+    <label>ملاحظة أو فرق (كل سطر لوحده)<textarea id="sp-n" rows="2" maxlength="600">${esc(notes)}</textarea></label>
+    <div class="sp-place"><div><span class="lbl">المكان</span><b>${esc(P.name)}</b><small>${esc(P.where)} · ${esc(P.y)}</small></div>
+      <button type="button" class="pri2" id="sp-mv">نقل إلى مكان آخر…</button></div>
+    <div class="sp-ord"><span class="lbl">الترتيب داخل المجموعة</span><button type="button" id="sp-pr">→ قبل</button><button type="button" id="sp-nx">بعد ←</button></div>
+    <div class="msg" id="sp-msg"></div>
+    <div class="row"><button class="pri" id="sp-ok">حفظ</button><button type="button" id="sp-sel">تحديد عدة طوابع</button>${s.custom ? '<button class="dan" id="sp-del">حذف الطابع</button>' : ""}<button type="button" id="sp-x">إغلاق</button></div></div>`;
+    document.body.appendChild(d);
+    const close = () => d.remove();
+    d.querySelector("#sp-x").onclick = close;
+    d.addEventListener("click", (e) => {
+      if (e.target === d) close();
+    });
+    d.querySelector("#sp-f").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        newImg = await shrinkImage(f, 900);
+        d.querySelector(".pv").innerHTML = `<img src="${newImg}" alt="">`;
+      } catch (_) {
+        d.querySelector("#sp-msg").textContent = "تعذّر قراءة الصورة. اختر ملف صورة (JPG أو PNG).";
+      }
+    };
+    d.querySelector("#sp-mv").onclick = () => {
+      close();
+      moveStampsPick([s]);
+    };
+    d.querySelector("#sp-pr").onclick = () => moveInGroup(s, -1, list);
+    d.querySelector("#sp-nx").onclick = () => moveInGroup(s, 1, list);
+    d.querySelector("#sp-sel").onclick = () => {
+      close();
+      setSelMode(true);
+      selS.add(s.id);
+      updSelBar();
+      keepY(route);
+    };
+    const del = d.querySelector("#sp-del");
+    if (del)
+      del.onclick = async () => {
+        if (del.dataset.sure !== "1") {
+          del.dataset.sure = "1";
+          del.textContent = "اضغط مرة أخرى لتأكيد الحذف";
+          return;
+        }
+        delete ED.stamps[s.eid];
+        await saveDoc("stamps", s.eid, null);
+        applyEdits();
+        close();
+        keepY(route);
+        toast("حُذف الطابع");
+      };
+    d.querySelector("#sp-ok").onclick = async () => {
+      const v = d.querySelector("#sp-v").value.trim(),
+        c = d.querySelector("#sp-c").value.trim(),
+        n = d.querySelector("#sp-n").value.trim();
+      try {
+        if (s.custom) {
+          ED.stamps[s.eid] = Object.assign({}, x, { v, c, f: n, img: newImg || (x && x.img) || "" });
+          await saveDoc("stamps", s.eid, ED.stamps[s.eid]);
+        } else {
+          if (v !== (s.v || "")) await saveTxt("s:" + s.id + ":v", v === (s.v0 || "") ? null : v);
+          if (c !== (s.c || "")) await saveTxt("s:" + s.id + ":c", c === (s.c0 || "") ? null : c);
+          if (n !== notes) await saveTxt("s:" + s.id + ":f", n === (s.f0 || []).join("\n") ? null : n);
+          if (newImg) {
+            ED.imgs[s.id] = newImg;
+            await saveDoc("imgs", safeId(s.id), { sid: s.id, img: newImg });
+          }
+        }
+        applyEdits();
+        close();
+        keepY(route);
+        toast("تم الحفظ");
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    setTimeout(() => d.querySelector("#sp-v").focus(), 30);
+  };
+  const keepY = (f) => {
+    const y = scrollY;
+    f();
+    scrollTo(0, y);
+  };
+
+  /* خيارات المجموعة في قائمة واحدة */
+  window.openGroupMenu = function (gi) {
+    const g = M.groups[gi],
+      n = M.stamps.filter((s) => M.gpath(s.g).includes(gi)).length;
+    const A = [
+      ["add", "＋ إضافة طابع"],
+      ["ren", "تعديل الاسم"],
+      ["note", g.n ? "تعديل الملاحظة" : "إضافة ملاحظة"],
+      ["mv", "نقل المجموعة إلى مكان آخر…"],
+      ["up", "↑ رفعها للأعلى"],
+      ["dn", "↓ تنزيلها للأسفل"],
+      ["sub", "＋ مجموعة فرعية داخلها"],
+      ["bring", "جلب مجموعة موجودة إلى داخلها…"],
+      ["sel", "تحديد عدة مجموعات لنقلها معاً"],
+    ];
+    if (g.custom) A.push(["del", "حذف المجموعة"]);
+    const d = document.createElement("div");
+    d.className = "dlg";
+    d.innerHTML = `<div class="box gm" role="dialog" aria-modal="true"><h3>${esc(g.t)}</h3><p class="gm-s">${esc(gPath(gi).where)} · ${esc(g.year)} · ${n} طابع</p>
+    <div class="gm-l">${A.map(([k, t]) => `<button type="button" data-a="${k}" class="${k === "del" ? "dan" : ""}">${t}</button>`).join("")}</div>
+    <div class="row"><button type="button" id="gmn-x">إغلاق</button></div></div>`;
+    document.body.appendChild(d);
+    const close = () => d.remove();
+    d.querySelector("#gmn-x").onclick = close;
+    d.addEventListener("click", (e) => {
+      if (e.target === d) close();
+    });
+    const txEl = (k) => {
+      const el = document.createElement("span");
+      el.dataset.tx = k;
+      el.textContent = k.endsWith(":t") ? g.t : g.n || "";
+      return el;
+    };
+    d.querySelectorAll("[data-a]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          const a = b.dataset.a;
+          close();
+          if (a === "add") openStampEdit({ gi });
+          else if (a === "ren") g.custom ? openGroupEdit(g) : openTextEdit(txEl("g:" + g.id + ":t"));
+          else if (a === "note") openTextEdit(txEl("g:" + g.id + ":n"));
+          else if (a === "mv") moveGroupsPick([gi]);
+          else if (a === "up") moveGroupOrder(gi, -1);
+          else if (a === "dn") moveGroupOrder(gi, 1);
+          else if (a === "sub") openGroupEdit(null, M.catBy[g.cat], gi);
+          else if (a === "bring") openGroupBring(gi);
+          else if (a === "sel") {
+            setSelMode(true);
+            selG.add(g.id);
+            updSelBar();
+            keepY(route);
+          } else if (a === "del") openGroupEdit(g);
+        }),
+    );
+  };
+
+  /* وضع التحديد المتعدد */
+  function setSelMode(on) {
+    document.body.classList.toggle("sel-mode", on);
+    const b = $("#esel");
+    if (b) {
+      b.setAttribute("aria-pressed", String(on));
+      b.textContent = on ? "إنهاء التحديد" : "تحديد عدة عناصر";
+    }
+    if (!on) {
+      selS.clear();
+      selG.clear();
+      updSelBar();
+      if (typeof M !== "undefined" && M) keepY(route);
+    } else toast("اضغط على الطوابع أو مربعات المجموعات لتحديدها");
+  }
+  window.setSelMode = setSelMode;
+  function addSelBtn() {
+    const w = document.querySelector("#ebar .wrap");
+    if (!w || $("#esel")) return;
+    const b = document.createElement("button");
+    b.id = "esel";
+    b.type = "button";
+    b.setAttribute("aria-pressed", "false");
+    b.textContent = "تحديد عدة عناصر";
+    b.onclick = (e) => {
+      e.stopPropagation();
+      setSelMode(!document.body.classList.contains("sel-mode"));
+    };
+    w.insertBefore(b, w.children[1] || null);
+  }
+  addSelBtn();
+  new MutationObserver(() => {
+    if (!document.body.classList.contains("edit-on") && document.body.classList.contains("sel-mode"))
+      setSelMode(false);
+  }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 })();

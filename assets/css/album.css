@@ -1429,3 +1429,226 @@
 .edsync[data-k="wait"] {
   color: #8a6414;
 }
+
+/* ===== تحرير مبسّط ===== */
+.edit-on .st .mv,
+.edit-on .st .ordb {
+  display: none !important;
+}
+body:not(.sel-mode) .st .ssel,
+body:not(.sel-mode) .grp .gsel {
+  display: none !important;
+}
+.edit-on .grp > h3 .gmv:not(.gadd):not(.gopt) {
+  display: none;
+}
+.edit-on .grp > h3 .gord {
+  display: none;
+}
+.edit-on .grp > h3 .gopt {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+.edit-on:not(.sel-mode) #body .st {
+  cursor: pointer;
+}
+.edit-on:not(.sel-mode) #body .st:hover {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+.edit-on:not(.sel-mode) #body .st .ph::after {
+  content: "اضغط للتعديل";
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 8px;
+  background: rgb(27 20 7/0.78);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-align: center;
+  border-radius: 6px;
+  padding: 3px 0;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.edit-on:not(.sel-mode) #body .st:hover .ph::after {
+  opacity: 1;
+}
+.edit-on #body .st .ph {
+  position: relative;
+}
+.sel-mode #body .st.ssel-on {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+#esel[aria-pressed="true"] {
+  background: var(--ink) !important;
+  color: var(--bg) !important;
+}
+.dlg .box.sp {
+  width: min(560px, 100%);
+}
+.sp-top {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.sp-img {
+  display: grid !important;
+  gap: 6px;
+  justify-items: center;
+  cursor: pointer;
+  flex: none;
+}
+.sp-img .pv {
+  width: 120px;
+  height: 120px;
+}
+.sp-img .pv img {
+  max-width: 116px;
+  max-height: 116px;
+}
+.sp-ch {
+  font-size: 12px;
+  color: var(--brand);
+  font-weight: 700;
+}
+.sp-f {
+  display: grid;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+.sp-place {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--sunk);
+  border-radius: 12px;
+  padding: 12px 14px;
+  flex-wrap: wrap;
+}
+.sp-place > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.sp-place b {
+  font-size: 14.5px;
+  overflow-wrap: anywhere;
+}
+.sp-place small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.sp-place .lbl,
+.sp-ord .lbl {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.dlg .pri2 {
+  background: var(--brand);
+  color: var(--brand-ink);
+  border: 0;
+  border-radius: 10px;
+  height: 40px;
+  padding: 0 16px;
+  font-weight: 800;
+  font-size: 14px;
+}
+.sp-ord {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sp-ord .lbl {
+  margin-inline-end: auto;
+}
+.sp-ord button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 9px;
+  height: 34px;
+  padding: 0 14px;
+  font-weight: 700;
+}
+.dlg .box.gm {
+  width: min(420px, 100%);
+}
+.gm-s {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.gm-l {
+  display: grid;
+  gap: 6px;
+}
+.gm-l button {
+  text-align: start;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-weight: 700;
+  font-size: 14.5px;
+}
+.gm-l button:hover {
+  border-color: var(--brand);
+  background: var(--sunk);
+}
+.gm-l .dan {
+  color: var(--warn);
+}
+.pp-rec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pp-rec .lbl {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.pp-rec .chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pp-rec .chip:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.pp-hint {
+  margin: 10px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.gpk-list .ty {
+  font-weight: 800;
+  color: var(--brand);
+  font-size: 11.5px;
+}
+.pp .row button[data-act] {
+  font-size: 13px;
+}
+@media (max-width: 560px) {
+  .sp-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sp-img {
+    justify-items: start;
+  }
+}

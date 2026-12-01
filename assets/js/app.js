@@ -481,10 +481,17 @@ function applyEdits() {
   if (Array.isArray(bo)) {
     const pos = (i) => {
       const k = bo.indexOf(i);
-      return k < 0 ? 999 + i : k;
+      if (k >= 0) return k;
+      const b = M.bookBy[i];
+      const o = b && b.ord != null ? b.ord : i;
+      const j = bo.findIndex((x) => {
+        const bb = M.bookBy[x];
+        return bb && (bb.ord != null ? bb.ord : bb.i) > o;
+      });
+      return j < 0 ? 999 + o : j - 0.5;
     };
     M.books.sort((a, b) => pos(a.i) - pos(b.i));
-  }
+  } else M.books.sort((a, b) => (a.ord != null ? a.ord : a.i) - (b.ord != null ? b.ord : b.i));
   M.cats.forEach((c) => {
     if (!M.bookBy[c.b]) c.b = DEFB;
   });
@@ -1516,9 +1523,12 @@ function updSelBar() {
     parts.push(n === 1 ? "مجموعة واحدة" : `<span class="num">${n}</span> ${n <= 10 ? "مجموعات" : "مجموعة"}`);
   bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${m ? '<button class="go" id="sb-st">نقل الطوابع…</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
   if (n)
-    $("#sb-go").onclick = () => openGroupMove([...selG].map((id) => M.gIndex[id]).filter((x) => x != null));
-  if (m) $("#sb-st").onclick = () => openMove(M.stamps.filter((s) => selS.has(s.id)));
+    $("#sb-go").onclick = () =>
+      (window.moveGroupsPick || openGroupMove)([...selG].map((id) => M.gIndex[id]).filter((x) => x != null));
+  if (m)
+    $("#sb-st").onclick = () => (window.moveStampsPick || openMove)(M.stamps.filter((s) => selS.has(s.id)));
   $("#sb-clr").onclick = () => {
+    if (window.setSelMode) return setSelMode(false);
     selG.clear();
     selS.clear();
     updSelBar();
@@ -1867,12 +1877,12 @@ function bookCard(b, k, nk) {
     return `<div class="card book soon"><span class="im"><span class="nocov">لم تُضف طوابع هذه الفترة بعد</span></span><span class="bd"><span class="t"${tx("b:" + b.key + ":n")}>${esc(b.n)}</span><span class="d"${tx("b:" + b.key + ":d")}>${esc(b.d)}</span><span class="mt"><span class="c">قريباً</span><span></span></span></span></div>`;
   return `<button class="card book" data-b="${b.i}">${editing && b.custom ? '<span class="cdel" data-delb="1" role="button" title="حذف الكتالوج">حذف</span>' : ""}${editing ? `<span class="bmove"><span role="button" data-bmv="-1" title="تقديم" aria-label="تقديم الكتالوج" ${k === 0 ? 'aria-disabled="true"' : ""}>→</span><span class="bpos num">${k + 1}</span><span role="button" data-bmv="1" title="تأخير" aria-label="تأخير الكتالوج" ${k === nk - 1 ? 'aria-disabled="true"' : ""}>←</span></span>` : ""}<span class="im"><span class="fan">${b.covers.map((k) => `<span data-ck="${k}"></span>`).join("")}</span></span>
     <span class="bd"><span class="t"${tx("b:" + b.key + ":n")}>${esc(b.n)}</span><span class="d"${tx("b:" + b.key + ":d")}>${esc(b.d)}</span>
-    <span class="mt"><span class="c num">${b.cnt.toLocaleString("en")} طابع · ${b.cats.length} ${b.cats.length > 2 && b.cats.length < 11 ? "أقسام" : b.cats.length > 10 ? "قسماً" : "قسم"}</span><span class="num">${b.y0 ? `<bdi dir="ltr">${b.y0}–${b.y1}</bdi>` : ""}</span></span></span></button>`;
+    <span class="mt"><span class="c num">${b.cnt.toLocaleString("en")} طابع · ${b.cats.length} ${b.cats.length > 2 && b.cats.length < 11 ? "أقسام" : b.cats.length > 10 ? "قسماً" : "قسم"}</span><span class="num">${b.y0 ? `<bdi dir="ltr">${b.y0 === b.y1 ? b.y0 : b.y0 + "–" + b.y1}</bdi>` : ""}</span></span></span></button>`;
 }
 function catCard(c) {
   return `<button class="card" data-c="${c.i}"${editing ? ' draggable="true"' : ""}>${editing ? `<span class="cmove" data-cmove="${c.i}" role="button" title="نقل البطاقة">نقل</span>` : ""}${c.no ? `<span class="secno num">${c.no}</span>` : ""}${editing ? `<span class="cedit" data-cedit="${c.i}" role="button" title="تعديل القسم أو حذفه" aria-label="تعديل القسم أو حذفه">✎</span>` : ""}<span class="im" ${!c.cover && c.coverK != null ? `data-ck="${c.coverK}"` : ""}>${c.cover ? `<img src="${c.cover}" alt="" loading="lazy">` : c.coverK == null ? '<span class="nocov">لا توجد صور بعد</span>' : ""}</span>
     <span class="bd"><span class="t"${tx(c.tk + ":n")}>${esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
-    <span class="mt"><span class="c num">${(c.tot ?? c.cnt).toLocaleString("en")} طابع${c.kids && c.kids.length ? ` · ${c.kids.length} ${c.kids.length > 2 && c.kids.length < 11 ? "بطاقات" : "بطاقة"}` : ""}</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0}–${c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
+    <span class="mt"><span class="c num">${(c.tot ?? c.cnt).toLocaleString("en")} طابع${c.kids && c.kids.length ? ` · ${c.kids.length} ${c.kids.length > 2 && c.kids.length < 11 ? "بطاقات" : "بطاقة"}` : ""}</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
 }
 function fillCovers(root) {
   root.querySelectorAll("[data-ck]").forEach((el) => {
@@ -1917,7 +1927,7 @@ function showBook(bi) {
   $("#app").innerHTML = `<div class="wrap">
     <div class="crumbs"><button data-h="">الرئيسية</button><span>/</span>${kindBooks(kindOf(b)).length > 1 ? `<button data-h="k-${kindOf(b)}">${esc(KIND[kindOf(b)].n)}</button><span>/</span>` : ""}<span>${esc(b.n)}</span></div>
     <div class="phead"><div><h1${tx("b:" + b.key + ":n")}>${esc(b.n)}</h1><p${tx("b:" + b.key + ":d")}>${esc(b.d) || (editing ? "＋ وصف" : "")}</p></div>
-      <div class="facts"><div><b class="num">${b.cnt.toLocaleString("en")}</b>طابع</div><div><b class="num">${b.cats.length}</b>قسم</div>${b.y0 ? `<div><b class="num"><bdi dir="ltr">${b.y0}–${b.y1}</bdi></b>الفترة</div>` : ""}</div></div>
+      <div class="facts"><div><b class="num">${b.cnt.toLocaleString("en")}</b>طابع</div><div><b class="num">${b.cats.length}</b>قسم</div>${b.y0 ? `<div><b class="num"><bdi dir="ltr">${b.y0 === b.y1 ? b.y0 : b.y0 + "–" + b.y1}</bdi></b>الفترة</div>` : ""}</div></div>
     ${!b.cats.length && !editing ? '<p class="empty">لم تُضف طوابع إلى هذا القسم بعد. فعّل وضع التحرير لإضافة الأقسام والطوابع.</p>' : ""}
     <div class="bookbar" ${kindBooks(kindOf(b)).length < 2 ? "hidden" : ""}>${M.books
       .filter((x) => x.cnt && kindOf(x) === kindOf(b))
@@ -2109,7 +2119,7 @@ function showHome(anchor) {
     c,
   ) => `<button class="card" data-c="${c.i}">${editing ? `<span class="cedit" data-cedit="${c.i}" role="button" title="تعديل القسم أو حذفه" aria-label="تعديل القسم أو حذفه">✎</span>` : ""}<span class="im" ${!c.cover && c.coverK != null ? `data-ck="${c.coverK}"` : ""}>${c.cover ? `<img src="${c.cover}" alt="" loading="lazy">` : c.coverK == null ? '<span class="nocov">لا توجد صور بعد</span>' : ""}</span>
     <span class="bd"><span class="t"${tx(c.tk + ":n")}>${esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
-    <span class="mt"><span class="c num">${c.cnt.toLocaleString("en")} طابع</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0}–${c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
+    <span class="mt"><span class="c num">${c.cnt.toLocaleString("en")} طابع</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
   $("#app").innerHTML = `<section class="hero"><div class="wrap">
       <div class="eyebrow">كتالوج مرجعي مصوّر</div>
       <h1${tx("hero:h")}>${esc(T("hero:h", "الطوابع السورية"))}</h1>
@@ -2428,7 +2438,7 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
     el.innerHTML =
       '<p class="empty">' +
       (editing
-        ? "هذا القسم فارغ. افتح أي قسم آخر واضغط زر ⇄ على الطابع لنقله إلى هنا."
+        ? "هذا القسم فارغ. افتح أي قسم آخر، واضغط على الطابع ثم «نقل إلى مكان آخر» واختر هذا القسم."
         : "لا توجد طوابع هنا.") +
       "</p>";
     return;
@@ -2453,7 +2463,7 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
   const close = () => closeTo(0);
   const hdr = (gi, depth) => {
     const g = M.groups[gi];
-    return `<div class="grp${depth ? " sub" : ""}${g.movedCat ? " gmoved" : ""}${selG.has(g.id) ? " sel" : ""}" data-gi="${gi}"><h3${editing ? ' draggable="true"' : ""} data-gh="${gi}"><label class="gsel" title="تحديد المجموعة"><input type="checkbox" data-gsel="${gi}" ${selG.has(g.id) ? "checked" : ""} aria-label="تحديد المجموعة"></label><span${tx("g:" + g.id + ":t")}>${esc(g.t)}</span><span class="gord"><button class="gmv" data-gup="${gi}" title="رفع المجموعة" aria-label="رفع المجموعة">↑</button><button class="gmv" data-gdn="${gi}" title="تنزيل المجموعة" aria-label="تنزيل المجموعة">↓</button></span><button class="gmv" data-gmv="${gi}">نقل المجموعة</button><button class="gmv" data-gpar="${gi}">داخل مجموعة…</button><button class="gmv gadd" data-gadd="${gi}">＋ طابع</button><button class="gmv" data-gsub="${gi}">＋ مجموعة فرعية</button><button class="gmv" data-gbring="${gi}">جلب مجموعة إلى هنا…</button>${g.custom ? `<button class="gmv" data-gedit="${gi}">تعديل المجموعة</button>` : ""}</h3><div class="gm">${catSep ? yl(g.year) + " · " : ""}<bdi dir="ltr">${esc(g.code)}</bdi>${depth && g.year !== M.groups[g.root].year ? ` · ${yl(g.year)}` : ""}</div>${g.n ? `<p class="gnote"${tx("g:" + g.id + ":n")}>${esc(g.n)}</p>` : editing ? `<p class="gnote addnote"${tx("g:" + g.id + ":n")}>＋ ملاحظة للمجموعة</p>` : ""}`;
+    return `<div class="grp${depth ? " sub" : ""}${g.movedCat ? " gmoved" : ""}${selG.has(g.id) ? " sel" : ""}" data-gi="${gi}"><h3${editing ? ' draggable="true"' : ""} data-gh="${gi}"><label class="gsel" title="تحديد المجموعة"><input type="checkbox" data-gsel="${gi}" ${selG.has(g.id) ? "checked" : ""} aria-label="تحديد المجموعة"></label><span${tx("g:" + g.id + ":t")}>${esc(g.t)}</span><span class="gord"><button class="gmv" data-gup="${gi}" title="رفع المجموعة" aria-label="رفع المجموعة">↑</button><button class="gmv" data-gdn="${gi}" title="تنزيل المجموعة" aria-label="تنزيل المجموعة">↓</button></span><button class="gmv" data-gmv="${gi}">نقل المجموعة</button><button class="gmv" data-gpar="${gi}">داخل مجموعة…</button><button class="gmv gadd" data-gadd="${gi}">＋ طابع</button><button class="gmv gopt" data-gopt="${gi}">⋯ خيارات</button><button class="gmv" data-gsub="${gi}">＋ مجموعة فرعية</button><button class="gmv" data-gbring="${gi}">جلب مجموعة إلى هنا…</button>${g.custom ? `<button class="gmv" data-gedit="${gi}">تعديل المجموعة</button>` : ""}</h3><div class="gm">${catSep ? yl(g.year) + " · " : ""}<bdi dir="ltr">${esc(g.code)}</bdi>${depth && g.year !== M.groups[g.root].year ? ` · ${yl(g.year)}` : ""}</div>${g.n ? `<p class="gnote"${tx("g:" + g.id + ":n")}>${esc(g.n)}</p>` : editing ? `<p class="gnote addnote"${tx("g:" + g.id + ":n")}>＋ ملاحظة للمجموعة</p>` : ""}`;
   };
   list.forEach((s) => {
     const g = M.groups[s.g];
@@ -2524,6 +2534,13 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
       (b.onclick = (e) => {
         e.stopPropagation();
         moveGroupOrder(+b.dataset.gdn, 1);
+      }),
+  );
+  el.querySelectorAll("[data-gopt]").forEach(
+    (b) =>
+      (b.onclick = (e) => {
+        e.stopPropagation();
+        openGroupMenu(+b.dataset.gopt);
       }),
   );
   el.querySelectorAll("[data-gbring]").forEach(
@@ -2636,7 +2653,11 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
           updSelBar();
           return;
         }
-        if (editing && selS.size && !e.target.closest(".mv")) {
+        if (
+          editing &&
+          (selS.size || document.body.classList.contains("sel-mode")) &&
+          !e.target.closest(".mv")
+        ) {
           const cb = b.querySelector("[data-ssel]");
           cb.checked = !cb.checked;
           const st = M.stamps[+b.dataset.k];
@@ -2660,6 +2681,10 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
         if (e.target.closest(".mv")) {
           e.stopPropagation();
           openMove(M.stamps[+b.dataset.k]);
+          return;
+        }
+        if (editing && window.openStampPanel) {
+          openStampPanel(M.stamps[+b.dataset.k], list);
           return;
         }
         openLB(+b.dataset.k, list);
