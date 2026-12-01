@@ -160,6 +160,10 @@ let ED = {
   gorder: {},
 };
 function applyEdits() {
+  ED = ED || {};
+  ED.cats = ED.cats || {};
+  ED.groups = ED.groups || {};
+  ED.moves = ED.moves || {};
   ED.gmoves = ED.gmoves || {};
   ED.catmeta = ED.catmeta || {};
   ED.stamps = ED.stamps || {};

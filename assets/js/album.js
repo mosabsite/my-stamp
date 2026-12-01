@@ -711,7 +711,29 @@
     cloudEdExists = !!data;
     if (!data || !data.data) return maybeMigrateEdits();
     const txt = JSON.stringify(data.data);
-    if (txt === JSON.stringify(ED)) return;
+    /* إذا كانت نسخة GitHub (Data/edits.js) مطابقة لما في Supabase، نُبقيها حتى تُحمَّل الصور من GitHub */
+    const pre = String(SB_CFG.url || "").replace(/\/+$/, "") + "/storage/v1/object/public/site-images/";
+    const asGh = txt
+      .split(pre)
+      .map((part, i) =>
+        i ? DD() + "edit-images/" + part.replace(/^([^"]*)/, (m) => m.replace(/\//g, "_")) : part,
+      )
+      .join("");
+    const canon = (o) =>
+      JSON.stringify(o, (k, v) =>
+        v && typeof v === "object" && !Array.isArray(v)
+          ? Object.keys(v)
+              .sort()
+              .reduce((r, x) => {
+                const y = v[x];
+                if (!(y && typeof y === "object" && !Array.isArray(y) && !Object.keys(y).length)) r[x] = y;
+                return r;
+              }, {})
+          : v,
+      );
+    const cur = canon(ED);
+    if (canon(data.data) === cur) return;
+    if (canon(JSON.parse(asGh)) === cur) return;
     ED = data.data;
     try {
       localStorage.setItem(EDKEY, txt);
