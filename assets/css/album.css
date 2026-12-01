@@ -1409,3 +1409,23 @@
   border-top: 1px dashed var(--line);
   padding-top: 10px;
 }
+
+/* حالة نشر التعديلات في شريط التحرير */
+.edsync {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgb(0 0 0/0.08);
+  white-space: nowrap;
+}
+.edsync[data-k="ok"] {
+  color: #1f7a4a;
+}
+.edsync[data-k="err"] {
+  color: #b3261e;
+}
+.edsync[data-k="busy"],
+.edsync[data-k="wait"] {
+  color: #8a6414;
+}

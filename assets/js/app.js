@@ -708,7 +708,10 @@ async function saveDoc(coll, id, data) {
       toast("تعذّر حفظ التعديل: " + ((e && e.code) || ""));
       throw e;
     }
-  } else persistLocal();
+  } else {
+    persistLocal();
+    if (window.albSaveEdits) albSaveEdits();
+  }
 }
 const safeId = (s) => s.replace(/[^A-Za-z0-9._~-]/g, "_");
 async function moveStampRaw(s, to) {

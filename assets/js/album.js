@@ -141,6 +141,7 @@
     sb = supabase.createClient(SB_CFG.url, SB_CFG.key, {
       auth: { persistSession: true, autoRefreshToken: true, storageKey: "syr-album-auth" },
     });
+    loadCloudEdits();
     sb.auth.onAuthStateChange((ev, session) => {
       const u = session ? session.user : null;
       if ((u && u.id) !== (user && user.id)) setUser(u);
@@ -175,6 +176,7 @@
       lsSet("syr-album-plan:" + u.id, plan);
       updBtn();
       rerender();
+      maybeMigrateEdits();
     } catch (err) {
       console.error(err);
       if (!plan) {
@@ -681,6 +683,130 @@
     }
     renderStamps($("#albbody"), list, { catSep: true });
   };
+
+  /* ---------- تعديلات الموقع: تُحفظ في Supabase وتظهر للجميع ---------- */
+  let edT = null,
+    edBusy = false,
+    edAgain = false,
+    cloudEdLoaded = false,
+    cloudEdExists = false;
+  const waitM = () =>
+    new Promise((res) => {
+      const t = () => (typeof M !== "undefined" && M ? res() : setTimeout(t, 150));
+      t();
+    });
+  async function loadCloudEdits() {
+    if (!sb) return;
+    const { data, error } = await sb
+      .from("site_edits")
+      .select("data,updated_at")
+      .eq("id", "main")
+      .maybeSingle();
+    if (error) {
+      console.warn("site_edits", error.message);
+      return;
+    }
+    await waitM();
+    cloudEdLoaded = true;
+    cloudEdExists = !!data;
+    if (!data || !data.data) return maybeMigrateEdits();
+    const txt = JSON.stringify(data.data);
+    if (txt === JSON.stringify(ED)) return;
+    ED = data.data;
+    try {
+      localStorage.setItem(EDKEY, txt);
+    } catch (e) {}
+    applyEdits();
+    try {
+      applyStaticTexts();
+    } catch (e) {}
+    if ($("#lb").hidden) keepScroll(route);
+  }
+  /* أول مرة: إذا لم توجد تعديلات في السحابة والمدير عنده تعديلات محلية، انشرها */
+  function maybeMigrateEdits() {
+    if (
+      cloudEdLoaded &&
+      !cloudEdExists &&
+      plan &&
+      plan.admin &&
+      ED &&
+      Object.values(ED).some((o) => o && Object.keys(o).length)
+    )
+      pushEdits();
+  }
+  window.albSaveEdits = function () {
+    if (!CLOUD || !sb || !plan || !plan.admin) return;
+    edStatus("wait");
+    clearTimeout(edT);
+    edT = setTimeout(pushEdits, 1200);
+  };
+  async function uploadDataImages(o) {
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === "string" && v.startsWith("data:image/")) {
+        const blob = await (await fetch(v)).blob(),
+          ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+        const path = "edits/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) + "." + ext;
+        const up = await sb.storage
+          .from("site-images")
+          .upload(path, blob, { contentType: blob.type, upsert: false });
+        if (up.error) throw up.error;
+        o[k] = sb.storage.from("site-images").getPublicUrl(path).data.publicUrl;
+      } else if (v && typeof v === "object") await uploadDataImages(v);
+    }
+  }
+  async function pushEdits() {
+    if (!sb || !plan || !plan.admin) return;
+    if (edBusy) {
+      edAgain = true;
+      return;
+    }
+    edBusy = true;
+    edStatus("busy");
+    try {
+      await uploadDataImages(ED);
+      try {
+        localStorage.setItem(EDKEY, JSON.stringify(ED));
+      } catch (e) {}
+      const { error } = await sb
+        .from("site_edits")
+        .upsert({ id: "main", data: ED, updated_at: new Date().toISOString() });
+      if (error) throw error;
+      cloudEdExists = true;
+      edStatus("ok");
+    } catch (err) {
+      console.error(err);
+      edStatus("err");
+      toast(
+        /site_edits|schema cache|does not exist|bucket/i.test(err.message || "")
+          ? "شغّل ملف site-edits.sql على Supabase حتى تُنشر التعديلات للجميع"
+          : "تعذّر نشر التعديلات الآن. ستُنشر مع التعديل التالي.",
+      );
+    } finally {
+      edBusy = false;
+      if (edAgain) {
+        edAgain = false;
+        pushEdits();
+      }
+    }
+  }
+  function edStatus(k) {
+    const bar = document.querySelector("#ebar .wrap");
+    if (!bar) return;
+    let el = document.getElementById("edsync");
+    if (!el) {
+      el = document.createElement("span");
+      el.id = "edsync";
+      el.className = "edsync";
+      el.setAttribute("aria-live", "polite");
+      bar.appendChild(el);
+    }
+    el.dataset.k = k;
+    el.textContent =
+      { wait: "تعديلات غير منشورة…", busy: "جارٍ النشر…", ok: "نُشرت للجميع ✓", err: "لم تُنشر بعد" }[k] ||
+      "";
+  }
+
   /* ---------- تواريخ الاشتراك ---------- */
   const pad2 = (n) => String(n).padStart(2, "0");
   const fmtD = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
