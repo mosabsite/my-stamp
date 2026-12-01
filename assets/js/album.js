@@ -322,9 +322,26 @@
     r.querySelectorAll("[data-aq]").forEach((q) =>
       q.setAttribute("aria-pressed", String(c.includes(q.dataset.aq))),
     );
+    let w = b.querySelector(".wchip");
+    if (e.s === "want" && !w) {
+      w = document.createElement("span");
+      w.className = "wchip";
+      w.setAttribute("role", "button");
+      w.dataset.wrm = "1";
+      w.title = "إزالة من قائمة الرغبات";
+      w.setAttribute("aria-label", "إزالة من قائمة الرغبات");
+      w.innerHTML = '★ أبحث عنه <i aria-hidden="true">✕</i>';
+      b.appendChild(w);
+    }
+    if (e.s !== "want" && w) w.remove();
     b.classList.toggle("own", e.s === "have");
     b.classList.toggle("wish", e.s === "want");
   }
+  const keepScroll = (f) => {
+    const y = scrollY;
+    f();
+    scrollTo(0, y);
+  };
   function toggleC(id, k) {
     const cur = ALB[id] || {};
     let c = cur.s === "have" ? normC(cur.c) : "";
@@ -345,9 +362,25 @@
         "click",
         (e) => {
           if (editing) return;
-          let q = e.target.closest && e.target.closest("[data-aq]");
-          if (!q && document.elementsFromPoint)
-            q = document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.dataset && x.dataset.aq);
+          const hit = (sel) =>
+            (e.target.closest && e.target.closest(sel)) ||
+            (document.elementsFromPoint
+              ? document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.matches && x.matches(sel))
+              : null);
+          const wr = hit("[data-wrm]");
+          if (wr && el.contains(wr)) {
+            e.preventDefault();
+            e.stopPropagation();
+            const b = wr.closest(".st"),
+              s = M.stamps[+b.dataset.k];
+            setEntry(s.id, null);
+            toast("أُزيل الطابع من قائمة الرغبات");
+            if (el.id === "albbody") return keepScroll(showAlbum);
+            decoCard(b);
+            updBar();
+            return;
+          }
+          const q = hit("[data-aq]");
           if (!q || !el.contains(q)) return;
           e.preventDefault();
           e.stopPropagation();
@@ -423,11 +456,21 @@
         : `<button type="button" class="wish" data-wish aria-pressed="${st === "want"}">${st === "want" ? "★ في قائمة الرغبات" : "☆ أضفه إلى قائمة الرغبات"}</button>`
     }
     ${st ? `<details class="nt" ${e.n ? "open" : ""}><summary>${e.n ? "ملاحظة" : "أضف ملاحظة"}</summary><textarea data-af="n" rows="2" maxlength="500" placeholder="مثال: ختم دمشق 1956">${esc(e.n || "")}</textarea></details>` : ""}
+    ${st ? `<button type="button" class="rm" data-rm>${st === "have" ? "إزالة الطابع من ألبومي" : "إزالة من قائمة الرغبات"}</button>` : ""}
     <div class="sv" aria-live="polite"></div>`;
     side.insertBefore(d, side.querySelector(".hint"));
+    const rm = d.querySelector("[data-rm]");
+    if (rm)
+      rm.onclick = () => {
+        setEntry(s.id, null);
+        toast(st === "have" ? "أُزيل الطابع من ألبومك" : "أُزيل الطابع من قائمة الرغبات");
+        albDirty = true;
+        done();
+      };
     const done = () => {
       albSide(s);
       syncCard(s);
+      if (view && view.kind === "album") albDirty = true;
     };
     d.querySelectorAll("[data-mc]").forEach(
       (b) =>
@@ -523,7 +566,15 @@
   };
 
   /* ---------- صفحة ألبومي ---------- */
-  let albBook = null;
+  let albBook = null,
+    albDirty = false;
+  /* عند إغلاق العارض في صفحة ألبومي: حدّث القائمة إذا تغيّر شيء */
+  new MutationObserver(() => {
+    if ($("#lb").hidden && albDirty && view && view.kind === "album") {
+      albDirty = false;
+      keepScroll(showAlbum);
+    }
+  }).observe(document.getElementById("lb"), { attributes: true, attributeFilter: ["hidden"] });
   window.showAlbum = function () {
     if (!user) return showLogin();
     if (!ON()) return showPending();
