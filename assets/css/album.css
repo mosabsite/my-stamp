@@ -1652,3 +1652,41 @@ body:not(.sel-mode) .grp .gsel {
     justify-items: start;
   }
 }
+.sel-mode #app .card[data-c] {
+  cursor: pointer;
+}
+.sel-mode #app .card[data-c] .cmove,
+.sel-mode #app .card[data-c] .cedit {
+  display: none;
+}
+.sel-mode #app .card[data-c]::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--line);
+  background: var(--surface);
+}
+.sel-mode #app .card.csel-on {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+.sel-mode #app .card.csel-on::before {
+  background: var(--gold);
+  border-color: var(--gold);
+  content: "✓";
+  display: grid;
+  place-items: center;
+  color: #1b1407;
+  font-weight: 900;
+  font-size: 14px;
+}
+#eadd {
+  background: var(--brand) !important;
+  color: var(--brand-ink) !important;
+  border-color: var(--brand) !important;
+}

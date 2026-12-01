@@ -924,7 +924,7 @@ function wireCatCards(root) {
       const mv = hit("[data-cmove]");
       if (mv) {
         e.stopPropagation();
-        openCatMove(M.catBy[+x.dataset.c]);
+        window.moveCardsPick ? moveCardsPick([M.catBy[+x.dataset.c]]) : openCatMove(M.catBy[+x.dataset.c]);
         return;
       }
       const ce = hit("[data-cedit]");
@@ -1391,6 +1391,7 @@ function openTextEdit(el) {
 document.addEventListener(
   "click",
   (e) => {
+    if (document.body.classList.contains("sel-mode")) return;
     if (!document.body.classList.contains("tx-on") && !(editing && e.target.closest("#lb-side"))) return;
     if (e.target.closest(".dlg")) return;
     const el =
@@ -1507,7 +1508,9 @@ function updSelBar() {
   const n = [...selG].filter((id) => M.gIndex[id] != null).length;
   const sts = M.stamps.filter((s) => selS.has(s.id)),
     m = sts.length;
-  if (!editing || (!n && !m)) {
+  const cs = window.selC ? [...selC].map((i) => M.catBy[i]).filter(Boolean) : [],
+    cn = cs.length;
+  if (!editing || (!n && !m && !cn)) {
     if (bar) bar.remove();
     return;
   }
@@ -1518,13 +1521,16 @@ function updSelBar() {
     document.body.appendChild(bar);
   }
   const parts = [];
+  if (cn)
+    parts.push(cn === 1 ? "بطاقة واحدة" : `<span class="num">${cn}</span> ${cn <= 10 ? "بطاقات" : "بطاقة"}`);
   if (m) parts.push(m === 1 ? "طابع واحد" : `<span class="num">${m}</span> ${m <= 10 ? "طوابع" : "طابعاً"}`);
   if (n)
     parts.push(n === 1 ? "مجموعة واحدة" : `<span class="num">${n}</span> ${n <= 10 ? "مجموعات" : "مجموعة"}`);
-  bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${m ? '<button class="go" id="sb-st">نقل الطوابع…</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
+  bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${cn ? '<button class="go" id="sb-cd">نقل البطاقات…</button>' : ""}${m ? '<button class="go" id="sb-st">نقل الطوابع…</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
   if (n)
     $("#sb-go").onclick = () =>
       (window.moveGroupsPick || openGroupMove)([...selG].map((id) => M.gIndex[id]).filter((x) => x != null));
+  if (cn) $("#sb-cd").onclick = () => moveCardsPick(cs);
   if (m)
     $("#sb-st").onclick = () => (window.moveStampsPick || openMove)(M.stamps.filter((s) => selS.has(s.id)));
   $("#sb-clr").onclick = () => {
@@ -1957,6 +1963,7 @@ function showBook(bi) {
     .querySelectorAll("[data-h]")
     .forEach((x) => (x.onclick = () => go(x.dataset.h)));
   wireCatCards($("#app"));
+  if (window.albCardSelMark) albCardSelMark($("#app"));
   $("#app")
     .querySelectorAll("[data-pmove]")
     .forEach(
@@ -2321,6 +2328,7 @@ function showCat(ci, yi) {
     );
   if ($("#cedit")) $("#cedit").onclick = () => openCatEdit(c);
   wireCatCards($(".kidsec") || document.createElement("div"));
+  if (window.albCardSelMark) albCardSelMark($("#app"));
   fillCovers($(".kidsec") || document.createElement("div"));
   if ($("#addkid")) $("#addkid").onclick = () => openCatEdit(null, c.b, c.i);
   if (!inCat.length && c.kids.length && !editing) {

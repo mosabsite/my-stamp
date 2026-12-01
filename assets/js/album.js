@@ -1464,10 +1464,32 @@
   const live = () => M.groups.map((g, i) => i).filter((i) => M.catBy[M.groups[i].cat]);
 
   /* لائحة اختيار المكان بالبحث */
-  function pickPlace({ title, who, groups = true, cats = false, exclude = () => false, extra = "", onPick }) {
+  function pickPlace({
+    title,
+    who,
+    groups = true,
+    cats = false,
+    books = false,
+    catEx = () => false,
+    exclude = () => false,
+    extra = "",
+    onPick,
+  }) {
     const items = [];
+    if (books)
+      M.books.forEach((b) =>
+        items.push({
+          k: "b" + b.i,
+          type: "كتالوج",
+          name: b.n,
+          where: "تصبح بطاقة رئيسية فيه",
+          y: "",
+          q: norm(b.n),
+        }),
+      );
     if (cats)
       M.cats.forEach((c) => {
+        if (catEx(c)) return;
         const b = M.bookBy[c.b];
         items.push({
           k: "c" + c.i,
@@ -1496,7 +1518,7 @@
         .map((k) => byK.get(k))
         .filter(Boolean);
     const row = (x) =>
-      `<button type="button" data-k="${esc(x.k)}" data-q="${esc(x.q)}"><span class="t">${esc(x.name)}</span><span class="s">${cats ? `<b class="ty">${x.type}</b> ` : ""}${esc(x.where)}${x.y ? " · " + esc(x.y) : ""}</span></button>`;
+      `<button type="button" data-k="${esc(x.k)}" data-q="${esc(x.q)}"><span class="t">${esc(x.name)}</span><span class="s">${cats || books ? `<b class="ty">${x.type}</b> ` : ""}${esc(x.where)}${x.y ? " · " + esc(x.y) : ""}</span></button>`;
     const d = document.createElement("div");
     d.className = "dlg";
     d.innerHTML = `<div class="box gpick pp" role="dialog" aria-modal="true"><h3>${esc(title)}</h3>${who || ""}
@@ -1524,7 +1546,13 @@
       close();
       pushRecent(k);
       try {
-        await onPick(k[0] === "c" ? { cat: M.catBy[+k.slice(1)] } : { gi: M.gIndex[k.slice(1)] });
+        await onPick(
+          k[0] === "c"
+            ? { cat: M.catBy[+k.slice(1)] }
+            : k[0] === "b"
+              ? { book: M.bookBy[+k.slice(1)] }
+              : { gi: M.gIndex[k.slice(1)] },
+        );
       } catch (e) {
         console.error(e);
       }
@@ -1767,6 +1795,57 @@
     );
   };
 
+  /* نقل بطاقات (واحدة أو عدة) */
+  const selC = new Set();
+  window.selC = selC;
+  function moveCardsPick(list) {
+    const many = list.length > 1;
+    pickPlace({
+      title: many ? `نقل ${list.length} بطاقات إلى…` : "نقل البطاقة إلى…",
+      who: `<div class="who"><div>${list
+        .slice(0, 5)
+        .map((c) => "<b>" + esc(c.n) + "</b>")
+        .join(
+          "، ",
+        )}${list.length > 5 ? " …" : ""}<br>اختر بطاقة لتوضع داخلها، أو كتالوجاً لتصبح فيه بطاقة رئيسية.</div></div>`,
+      groups: false,
+      cats: true,
+      books: true,
+      catEx: (t) => list.some((c) => isInside(t, c)),
+      onPick: async ({ cat, book }) => {
+        for (const c of list) {
+          if (cat) await setCatParentRaw(c, catRef(cat), cat.b);
+          else await setCatParentRaw(c, "", book.i);
+        }
+        selC.clear();
+        applyEdits();
+        updSelBar();
+        keepY(route);
+        toast(`نُقلت ${many ? list.length + " بطاقات" : "البطاقة"} إلى «${(cat || book).n}»`);
+      },
+    });
+  }
+  window.moveCardsPick = moveCardsPick;
+  /* زر «＋ بطاقة جديدة» حسب الصفحة */
+  function addCardHere() {
+    const v = (typeof view !== "undefined" && view) || {};
+    if (v.kind === "cat") {
+      const c = M.catBy[v.ci];
+      if (c) return openCatEdit(null, c.b, c.i);
+    }
+    if (v.kind === "book") return openCatEdit(null, v.bi);
+    if (v.kind === "kind") return openCardAdd("book", v.k);
+    pickPlace({
+      title: "أين تريد البطاقة الجديدة؟",
+      who: '<div class="who"><div>اختر الكتالوج الذي ستُضاف فيه البطاقة، أو بطاقة لتُضاف داخلها.</div></div>',
+      groups: false,
+      cats: true,
+      books: true,
+      onPick: ({ cat, book }) => (cat ? openCatEdit(null, cat.b, cat.i) : openCatEdit(null, book.i)),
+    });
+  }
+  window.addCardHere = addCardHere;
+
   /* وضع التحديد المتعدد */
   function setSelMode(on) {
     document.body.classList.toggle("sel-mode", on);
@@ -1778,9 +1857,10 @@
     if (!on) {
       selS.clear();
       selG.clear();
+      selC.clear();
       updSelBar();
       if (typeof M !== "undefined" && M) keepY(route);
-    } else toast("اضغط على الطوابع أو مربعات المجموعات لتحديدها");
+    } else toast("اضغط على البطاقات أو الطوابع أو مربعات المجموعات لتحديدها");
   }
   window.setSelMode = setSelMode;
   function addSelBtn() {
@@ -1796,8 +1876,39 @@
       setSelMode(!document.body.classList.contains("sel-mode"));
     };
     w.insertBefore(b, w.children[1] || null);
+    const a = document.createElement("button");
+    a.id = "eadd";
+    a.type = "button";
+    a.textContent = "＋ بطاقة جديدة";
+    a.onclick = (e) => {
+      e.stopPropagation();
+      addCardHere();
+    };
+    w.insertBefore(a, b);
   }
   addSelBtn();
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!document.body.classList.contains("sel-mode")) return;
+      const x = e.target.closest && e.target.closest("#app .card[data-c]");
+      if (!x) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const c = M.catBy[+x.dataset.c];
+      if (!c) return;
+      if (selC.has(c.i)) selC.delete(c.i);
+      else selC.add(c.i);
+      x.classList.toggle("csel-on", selC.has(c.i));
+      updSelBar();
+    },
+    true,
+  );
+  window.albCardSelMark = (root) => {
+    root
+      .querySelectorAll(".card[data-c]")
+      .forEach((x) => x.classList.toggle("csel-on", selC.has(+x.dataset.c)));
+  };
   new MutationObserver(() => {
     if (!document.body.classList.contains("edit-on") && document.body.classList.contains("sel-mode"))
       setSelMode(false);
