@@ -451,7 +451,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-betw
   <aside class="lb-side" id="lb-side"></aside>
 </div>
 
-<script src="data/config.js"></script>
+<script src="data/config.js" onerror="window.__DDIR='Data/';var s=document.createElement('script');s.src='Data/config.js';s.onload=function(){window.__SBready&&__SBready()};document.head.appendChild(s)"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -460,11 +460,12 @@ let M=null; const packs={}, packWait={}, packRes={};
 const norm=s=>String(s||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
 function yearKey(s){const m=s.match(/\d{4}/);if(!m)return 99999;let k=+m[0]*10;if(/وما بعد/.test(s))k+=5;if(s.match(/\d{4}/g).length>1)k+=1;return k}
 function loadScript(src){ return new Promise((ok,bad)=>{ const t=document.createElement('script'); t.src=src; t.async=true; t.onload=()=>ok(); t.onerror=()=>{t.remove();bad(new Error(src))}; document.head.appendChild(t) }) }
+function DD(){ return window.__DDIR||'data/' }
 async function getJSON(name){ let last; for(const u of [name,'./'+name]){ try{ const r=await fetch(u,{cache:'no-store'}); if(!r.ok){last=new Error(u+' '+r.status);continue} return await r.json() }catch(e){last=e} } throw last }
 window.__PACK=(n,obj)=>{ packs[n]=obj; if(packRes[n]){packRes[n](obj);delete packRes[n]} };
 function loadPack(n){ if(packs[n]) return Promise.resolve(packs[n]); if(packWait[n]) return packWait[n];
   return packWait[n]=new Promise(res=>{ packRes[n]=res;
-    loadScript('data/'+n+'.js').catch(()=>getJSON('data/'+n+'.json').then(j=>window.__PACK(n,j))).catch(()=>window.__PACK(n,{})) }); }
+    loadScript(DD()+n+'.js').catch(()=>getJSON(DD()+n+'.json').then(j=>window.__PACK(n,j))).catch(()=>window.__PACK(n,{})) }); }
 const thumbFor=st=>st.img||(Number.isInteger(st.t)&&packs['t'+st.t]?packs['t'+st.t][st.id]:null);
 const picFor=st=>st.img||(Number.isInteger(st.i)&&packs['f'+st.i]&&packs['f'+st.i][st.id])||thumbFor(st);
 let phObs=null;
@@ -915,7 +916,8 @@ $('#eexport').onclick=async()=>{
   if(dl){ try{ await dl.save({filename:'edits.js',data:text}); toast('حُفظ الملف edits.js') }catch(e){ toast('لم يُحفظ الملف') } return }
   try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/javascript'})); a.download='edits.js'; document.body.appendChild(a); a.click(); a.remove(); toast('حُفظ الملف edits.js، ضعه داخل مجلد data') }catch(e){ toast('تعذّر حفظ الملف') }
 };
-loadScript('data/edits.js').catch(()=>{}).then(()=>loadScript('data/meta.js?v=30')).then(()=>{ if(!window.__META) throw 0; return window.__META }).catch(()=>getJSON('data/meta.json')).then(boot)
+const loadMeta=()=>loadScript(DD()+'edits.js').catch(()=>{}).then(()=>loadScript(DD()+'meta.js?v=30')).then(()=>{ if(!window.__META) throw 0; return window.__META });
+loadMeta().catch(()=>{ window.__DDIR=DD()==='data/'?'Data/':'data/'; return loadMeta() }).catch(()=>getJSON(DD()+'meta.json')).then(boot)
   .catch(e=>{$('#app').innerHTML='<p class="empty">تعذّر تحميل الكتالوج، يُرجى تحديث الصفحة.<br><small>'+esc(e&&e.message||e)+'</small></p>'});
 
 $('#home-link').addEventListener('click',e=>{e.preventDefault();$('#q').value='';go('')});
@@ -1264,7 +1266,8 @@ $('#q').addEventListener('input',schedule);
 <script id="alb">
 /* ===== ألبومي: ألبوم شخصي لكل مستخدم ===== */
 (function(){
-const SB_CFG=window.__SB||{}, CLOUD=!!(SB_CFG.url&&SB_CFG.key);
+let SB_CFG=window.__SB||{}, CLOUD=!!(SB_CFG.url&&SB_CFG.key);
+window.__SBready=()=>{ SB_CFG=window.__SB||{}; CLOUD=!!(SB_CFG.url&&SB_CFG.key); updBtn(); if(CLOUD&&!sb) initCloud(); if(typeof M!=='undefined'&&M) route() };
 const GUEST='syr-album-v1', MHU=[['M','جديد (Mint)'],['H','جديد بأثر مفصلة (Hinged)'],['U','مستعمل (Used)']];
 const normC=c=>{ c=String(c||''); if(c==='mint') c='M'; else if(c==='used'||c==='cover') c='U'; return 'MHU'.split('').filter(x=>c.includes(x)).join('') };
 let plan=null; const ON=()=>!!(user&&plan&&plan.member);
@@ -1524,6 +1527,7 @@ updBtn();
 initCloud();
 })();
 </script>
+
 
 
 
