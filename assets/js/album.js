@@ -687,6 +687,7 @@
   };
 
   /* ---------- تعديلات الموقع: تُحفظ في Supabase وتظهر للجميع ---------- */
+  let pendingLocal = false;
   let edT = null,
     edBusy = false,
     edAgain = false,
@@ -712,6 +713,16 @@
     cloudEdLoaded = true;
     cloudEdExists = !!data;
     if (!data || !data.data) return maybeMigrateEdits();
+    /* تعديلات محلية لم تُنشر بعد: لا تُستبدل بالنسخة القديمة من السحابة، وتُنشر عند تسجيل دخول المدير */
+    if (isDirty()) {
+      pendingLocal = true;
+      edStatus("wait");
+      if (plan && plan.admin) {
+        pendingLocal = false;
+        pushEdits();
+      }
+      return;
+    }
     const txt = JSON.stringify(data.data);
     /* إذا كانت نسخة GitHub (Data/edits.js) مطابقة لما في Supabase، نُبقيها حتى تُحمَّل الصور من GitHub */
     const pre = String(SB_CFG.url || "").replace(/\/+$/, "") + "/storage/v1/object/public/site-images/";
@@ -748,6 +759,11 @@
   }
   /* أول مرة: إذا لم توجد تعديلات في السحابة والمدير عنده تعديلات محلية، انشرها */
   function maybeMigrateEdits() {
+    if (pendingLocal && plan && plan.admin) {
+      pendingLocal = false;
+      pushEdits();
+      return;
+    }
     if (
       cloudEdLoaded &&
       !cloudEdExists &&
@@ -758,11 +774,28 @@
     )
       pushEdits();
   }
+  const DIRTY = "syr-ed-dirty";
+  const setDirty = (v) => {
+    try {
+      v ? localStorage.setItem(DIRTY, String(Date.now())) : localStorage.removeItem(DIRTY);
+    } catch (e) {}
+  };
+  const isDirty = () => {
+    try {
+      return !!localStorage.getItem(DIRTY);
+    } catch (e) {
+      return false;
+    }
+  };
   window.albSaveEdits = function () {
+    if (CLOUD) setDirty(true);
     if (!CLOUD || !sb || !plan || !plan.admin) return;
     edStatus("wait");
     clearTimeout(edT);
-    edT = setTimeout(pushEdits, 1200);
+    edT = setTimeout(() => {
+      edT = null;
+      pushEdits();
+    }, 1200);
   };
   async function uploadDataImages(o) {
     for (const k of Object.keys(o)) {
@@ -797,6 +830,7 @@
         .upsert({ id: "main", data: ED, updated_at: new Date().toISOString() });
       if (error) throw error;
       cloudEdExists = true;
+      if (!edAgain && !edT) setDirty(false);
       edStatus("ok");
     } catch (err) {
       console.error(err);
@@ -2070,6 +2104,112 @@
   function confirmBox(msg) {
     return window.confirm(msg);
   }
+
+  /* ===== إعادة كتالوج إلى ترتيبه الأصلي ===== */
+  function bookResetPlan(bi) {
+    const base = M.baseCats.filter((c) => c.b === bi),
+      baseIs = new Set(base.map((c) => c.i));
+    const meta = base.filter((c) => {
+      const m = ED.catmeta[c.i];
+      return m && (m.parent != null || m.b != null || m.del);
+    });
+    const out = M.baseCats.filter(
+      (c) =>
+        !baseIs.has(c.i) &&
+        ED.catmeta[c.i] &&
+        Number.isInteger(ED.catmeta[c.i].b) &&
+        ED.catmeta[c.i].b === bi,
+    );
+    const refs = new Set(base.map((c) => String(c.i)));
+    const customs = M.cats.filter((c) => c.custom && c.b === bi);
+    customs.forEach((c) => refs.add(c.key));
+    const corder = Object.keys(ED.corder || {}).filter(
+      (k) => k.startsWith("b" + bi + "|") || (k[0] === "c" && refs.has(k.slice(1))),
+    );
+    const gm = M.groups.filter((g) => !g.custom && ED.gmoves[g.id] != null && baseIs.has(g.cat0));
+    const gp = M.groups.filter((g) => !g.custom && ED.gparent[g.id] != null && baseIs.has(g.cat0));
+    const emptyCustom = customs.filter((c) => !M.groups.some((g) => g.cat === c.i && g.custom));
+    return { meta, out, corder, gm, gp, emptyCustom };
+  }
+  window.openBookReset = (bi) => {
+    const b = M.bookBy[bi],
+      P = bookResetPlan(bi);
+    const n =
+      P.meta.length + P.out.length + P.corder.length + P.gm.length + P.gp.length + P.emptyCustom.length;
+    const d = document.createElement("div");
+    d.className = "dlg";
+    d.innerHTML = `<div class="box" role="dialog" aria-modal="true"><h3>إعادة «${esc(b.n)}» إلى ترتيبه الأصلي</h3>
+    ${
+      n
+        ? `<p style="margin:0;color:var(--muted);font-size:14px;line-height:1.8">سيُلغى في هذا الكتالوج:</p><ul class="rs">
+      ${P.meta.length ? `<li>نقل <b>${P.meta.length}</b> بطاقة من مكانها الأصلي أو حذفها</li>` : ""}
+      ${P.out.length ? `<li><b>${P.out.length}</b> بطاقة نُقلت إليه من كتالوج آخر، وستعود إلى كتالوجها</li>` : ""}
+      ${P.corder.length ? `<li>تغيير ترتيب البطاقات (<b>${P.corder.length}</b>)</li>` : ""}
+      ${P.gm.length + P.gp.length ? `<li>نقل <b>${P.gm.length + P.gp.length}</b> مجموعة من مكانها الأصلي</li>` : ""}
+      ${
+        P.emptyCustom.length
+          ? `<li>حذف <b>${P.emptyCustom.length}</b> بطاقة مضافة: ${P.emptyCustom
+              .slice(0, 4)
+              .map((c) => "«" + esc(c.n) + "»")
+              .join("، ")}${P.emptyCustom.length > 4 ? " …" : ""}</li>`
+          : ""
+      }
+    </ul><p style="margin:0;color:var(--muted);font-size:13px">لا تتغير الأسماء والنصوص والصور والطوابع المضافة، ولا الكتالوجات الأخرى.</p>`
+        : '<p style="margin:0">هذا الكتالوج على ترتيبه الأصلي، لا يوجد ما يُعاد.</p>'
+    }
+    <div class="row">${n ? '<button class="dan" id="rs-ok">إعادة إلى الأصل</button>' : ""}<button id="rs-x">${n ? "إلغاء" : "إغلاق"}</button></div></div>`;
+    document.body.appendChild(d);
+    const close = () => d.remove();
+    d.querySelector("#rs-x").onclick = close;
+    d.addEventListener("click", (e) => {
+      if (e.target === d) close();
+    });
+    const ok = d.querySelector("#rs-ok");
+    if (ok)
+      ok.onclick = async () => {
+        ok.disabled = true;
+        ok.textContent = "جارٍ الإعادة…";
+        try {
+          for (const c of P.meta.concat(P.out)) {
+            const m = Object.assign({}, ED.catmeta[c.i]);
+            delete m.parent;
+            delete m.b;
+            delete m.del;
+            if (Object.keys(m).length) {
+              ED.catmeta[c.i] = m;
+              await saveDoc("catmeta", String(c.i), m);
+            } else {
+              delete ED.catmeta[c.i];
+              await saveDoc("catmeta", String(c.i), null);
+            }
+          }
+          for (const k of P.corder) {
+            delete ED.corder[k];
+            await saveDoc("corder", safeId(k), null);
+          }
+          for (const g of P.gm) {
+            delete ED.gmoves[g.id];
+            await saveDoc("gmoves", safeId(g.id), null);
+          }
+          for (const g of P.gp) {
+            delete ED.gparent[g.id];
+            await saveDoc("gparent", safeId(g.id), null);
+          }
+          for (const c of P.emptyCustom) {
+            delete ED.cats[c.eid];
+            await saveDoc("cats", c.eid, null);
+          }
+          applyEdits();
+          close();
+          route();
+          toast("أُعيد الكتالوج إلى ترتيبه الأصلي");
+        } catch (e) {
+          console.error(e);
+          ok.disabled = false;
+          ok.textContent = "إعادة إلى الأصل";
+        }
+      };
+  };
 
   /* ===== المحذوفات: إخفاء الطوابع والمجموعات الأصلية مع إمكانية الاسترجاع ===== */
   async function setHidden(id, on) {

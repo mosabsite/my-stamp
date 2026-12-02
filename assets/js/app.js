@@ -1976,6 +1976,7 @@ function showBook(bi) {
     <div class="phead"><div><h1${tx("b:" + b.key + ":n")}>${esc(b.n)}</h1><p${tx("b:" + b.key + ":d")}>${esc(b.d) || (editing ? "＋ وصف" : "")}</p></div>
       <div class="facts"><div><b class="num">${b.cnt.toLocaleString("en")}</b>طابع</div><div><b class="num">${b.cats.length}</b>قسم</div>${b.y0 ? `<div><b class="num"><bdi dir="ltr">${b.y0 === b.y1 ? b.y0 : b.y0 + "–" + b.y1}</bdi></b>الفترة</div>` : ""}</div></div>
     ${!b.cats.length && !editing ? '<p class="empty">لم تُضف طوابع إلى هذا القسم بعد. فعّل وضع التحرير لإضافة الأقسام والطوابع.</p>' : ""}
+    ${editing ? `<div class="bookreset"><button type="button" id="bk-reset">↺ إعادة ترتيب هذا الكتالوج إلى أصله</button></div>` : ""}
     <div class="bookbar" ${kindBooks(kindOf(b)).length < 2 ? "hidden" : ""}>${M.books
       .filter((x) => x.cnt && kindOf(x) === kindOf(b))
       .map((x) => `<button data-h="b${x.i}" aria-current="${x.i === bi}">${esc(x.n)}</button>`)
@@ -2016,6 +2017,7 @@ function showBook(bi) {
     );
   fillCovers($("#app"));
   if ($("#addcat")) $("#addcat").onclick = () => openCatEdit(null, bi);
+  if ($("#bk-reset") && window.openBookReset) $("#bk-reset").onclick = () => openBookReset(bi);
   scrollTo(0, 0);
 }
 const KIND0 = {
@@ -2378,6 +2380,10 @@ function showCat(ci, yi) {
   const yb = $("#ybtn"),
     yp = $("#ypop"),
     yin = $("#yin");
+  if (!yb || !yp || !yin) {
+    if (!same) scrollTo(0, 0);
+    return;
+  }
   const yClose = () => {
     yp.hidden = true;
     yb.setAttribute("aria-expanded", "false");
