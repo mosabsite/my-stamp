@@ -72,6 +72,25 @@
   const stOf = (s) => (ALB[s.id] ? ALB[s.id].s : "");
 
   /* ---------- تخزين وسحابة ---------- */
+  /* طوابع كانت مكررة ودُمجت في غيرها: تُنقل علاماتها إلى الطابع الباقي */
+  function aliasFix() {
+    const A = typeof M !== "undefined" && M && M.alias;
+    if (!A) return false;
+    let ch = false;
+    const live = ON() && sb && user;
+    for (const [o, n] of Object.entries(A)) {
+      if (!ALB[o]) continue;
+      if (!ALB[n]) {
+        ALB[n] = Object.assign({}, ALB[o], { u: Date.now() });
+        if (live) pend.set(n, ALB[n]);
+      }
+      delete ALB[o];
+      if (live) pend.set(o, null);
+      ch = true;
+    }
+    if (ch) save();
+    return ch;
+  }
   function setEntry(id, e) {
     if (e) {
       e.u = Date.now();
@@ -227,6 +246,7 @@
         lsSet(GUEST, {});
         toast("نُقلت الطوابع المحفوظة على هذا الجهاز إلى حسابك");
       }
+      aliasFix();
       save();
       updBtn();
       rerender();
@@ -538,6 +558,10 @@
   const pbar = (n, t) =>
     `<span class="albp"><i><b style="width:${t ? Math.max(2, Math.round((n / t) * 100)) : 0}%"></b></i><span class="num">في ألبومي ${n.toLocaleString("en")} من ${t.toLocaleString("en")}</span></span>`;
   window.albAfter = function () {
+    if (!window.__aliasDone && typeof M !== "undefined" && M) {
+      window.__aliasDone = 1;
+      if (aliasFix()) updBtn();
+    }
     const b = $("#albbtn");
     if (b) b.setAttribute("aria-current", String(location.hash === "#album"));
     const ab = $("#admbtn");
