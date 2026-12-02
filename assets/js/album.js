@@ -1512,7 +1512,7 @@
   }) {
     const items = [];
     if (books)
-      M.books.forEach((b) =>
+      M.books.forEach((b) => {
         items.push({
           k: "b" + b.i,
           type: "كتالوج",
@@ -1520,8 +1520,18 @@
           where: "تصبح بطاقة رئيسية فيه",
           y: "",
           q: norm(b.n),
-        }),
-      );
+        });
+        [...new Set(b.cats.filter((c) => c.parent == null).map((c) => c.p || "أقسام مضافة"))].forEach((pt) =>
+          items.push({
+            k: "p" + b.i + "|" + pt,
+            type: "عنوان",
+            name: T("p:" + pt, pt),
+            where: b.n + " — بطاقة رئيسية تحت هذا العنوان",
+            y: "",
+            q: norm(b.n + " " + T("p:" + pt, pt)),
+          }),
+        );
+      });
     if (cats)
       M.cats.forEach((c) => {
         if (catEx(c)) return;
@@ -1586,7 +1596,9 @@
             ? { cat: M.catBy[+k.slice(1)] }
             : k[0] === "b"
               ? { book: M.bookBy[+k.slice(1)] }
-              : { gi: M.gIndex[k.slice(1)] },
+              : k[0] === "p"
+                ? { book: M.bookBy[+k.slice(1, k.indexOf("|"))], part: k.slice(k.indexOf("|") + 1) }
+                : { gi: M.gIndex[k.slice(1)] },
         );
       } catch (e) {
         console.error(e);
@@ -1865,22 +1877,27 @@
         .map((c) => "<b>" + esc(c.n) + "</b>")
         .join(
           "، ",
-        )}${list.length > 5 ? " …" : ""}<br>اختر بطاقة لتوضع داخلها، أو كتالوجاً لتصبح فيه بطاقة رئيسية.</div></div>`,
+        )}${list.length > 5 ? " …" : ""}<br>اختر بطاقة لتوضع داخلها، أو عنواناً في كتالوج لتصبح تحته بطاقة رئيسية.</div></div>`,
       groups: false,
       cats: true,
       books: true,
       catEx: (t) => list.some((c) => isInside(t, c)),
-      onPick: async ({ cat, book }) => {
+      onPick: async ({ cat, book, part }) => {
         for (const c of list) {
           if (cat) await setCatParentRaw(c, catRef(cat), cat.b);
-          else await setCatParentRaw(c, "", book.i);
+          else {
+            await setCatParentRaw(c, "", book.i);
+            if (part != null) await setCatPart(c, part);
+          }
         }
         selC.clear();
         applyEdits();
         updSelBar();
         keepY(route);
         endSel();
-        toast(`نُقلت ${many ? list.length + " بطاقات" : "البطاقة"} إلى «${(cat || book).n}»`);
+        toast(
+          `نُقلت ${many ? list.length + " بطاقات" : "البطاقة"} إلى «${part != null ? T("p:" + part, part) : (cat || book).n}»`,
+        );
       },
     });
   }
@@ -1929,12 +1946,25 @@
       }
     } catch (e) {}
   };
-  async function setPart(c, p) {
+  async function setCatPart(c, p) {
+    const base = !c.custom && M.baseCats.find((x) => x.i === c.i);
     if (c.custom) {
-      ED.cats[c.eid] = Object.assign({}, ED.cats[c.eid], { p });
+      ED.cats[c.eid] = Object.assign({}, ED.cats[c.eid], { p: p === "أقسام مضافة" ? "" : p });
       await saveDoc("cats", c.eid, ED.cats[c.eid]);
+    } else {
+      const mm = Object.assign({}, ED.catmeta[c.i]);
+      if (base && (base.p || "أقسام مضافة") === p) delete mm.p;
+      else mm.p = p === "أقسام مضافة" ? "" : p;
+      if (Object.keys(mm).length) {
+        ED.catmeta[c.i] = mm;
+        await saveDoc("catmeta", String(c.i), mm);
+      } else {
+        delete ED.catmeta[c.i];
+        await saveDoc("catmeta", String(c.i), null);
+      }
     }
   }
+  window.setCatPart = setCatPart;
   /* جمع بطاقات في بطاقة جديدة */
   window.wrapCards = (list) => {
     const first = list[0],
@@ -2111,7 +2141,7 @@
       baseIs = new Set(base.map((c) => c.i));
     const meta = base.filter((c) => {
       const m = ED.catmeta[c.i];
-      return m && (m.parent != null || m.b != null || m.del);
+      return m && (m.parent != null || m.b != null || m.del || m.p != null);
     });
     const out = M.baseCats.filter(
       (c) =>
@@ -2175,6 +2205,7 @@
             delete m.parent;
             delete m.b;
             delete m.del;
+            delete m.p;
             if (Object.keys(m).length) {
               ED.catmeta[c.i] = m;
               await saveDoc("catmeta", String(c.i), m);

@@ -401,6 +401,7 @@ function applyEdits() {
         c.b = mm.b;
         c.rebooked = true;
       }
+      if (mm.p != null) c.p = mm.p || undefined;
     }
     if (c.cover && c.changed) c.cover = "";
     if (!c.cover) {
