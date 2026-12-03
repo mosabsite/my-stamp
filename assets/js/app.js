@@ -2461,6 +2461,23 @@ function showCat(ci, yi) {
   }
 }
 
+function gotoGroup(gi, ci) {
+  if (gi != null) ci = M.groups[gi].cat;
+  if (ci == null || !M.catBy[ci]) return;
+  $("#q").value = "";
+  go("c" + ci);
+  if (gi == null) return;
+  let n = 0;
+  const t = setInterval(() => {
+    const el = $("#app").querySelector('.grp[data-gi="' + gi + '"]');
+    if (el) {
+      clearInterval(t);
+      el.scrollIntoView({ block: "start", behavior: "smooth" });
+      el.classList.add("flash");
+      setTimeout(() => el.classList.remove("flash"), 2600);
+    } else if (++n > 40) clearInterval(t);
+  }, 60);
+}
 function showSearch(q) {
   const nq = norm(q),
     list = M.stamps.filter((s) => s.n.includes(nq));
@@ -2479,6 +2496,32 @@ function showSearch(q) {
         }),
     );
   renderStamps($("#body"), list.slice(0, 500), { catSep: true });
+  // من نتيجة البحث إلى المجموعة في قسمها
+  $("#body")
+    .querySelectorAll("[data-gocat]")
+    .forEach((h) => (h.onclick = () => gotoGroup(null, +h.dataset.gocat)));
+  $("#body")
+    .querySelectorAll(".grp > h3")
+    .forEach((h) => {
+      const gi = +h.closest(".grp").dataset.gi;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "gogrp";
+      b.textContent = "افتح المجموعة في قسمها ←";
+      b.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        gotoGroup(gi);
+      };
+      h.appendChild(b);
+      if (!editing) {
+        h.classList.add("golink");
+        h.onclick = (e) => {
+          if (e.target.closest("input,label")) return;
+          gotoGroup(gi);
+        };
+      }
+    });
   if (list.length > 500)
     $("#body").insertAdjacentHTML("beforeend", '<p class="empty">توجد نتائج أخرى، يُرجى تضييق البحث.</p>');
   const qi = $("#q");
@@ -2528,7 +2571,7 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
       if (hd !== lastH) {
         close();
         lastG = -1;
-        html += `<h2 class="yearsep">${catSep ? esc(hd) : yl(hd)}</h2>`;
+        html += `<h2 class="yearsep${catSep ? " gocat" : ""}"${catSep ? ` data-gocat="${s.cat}" title="فتح القسم"` : ""}>${catSep ? esc(hd) : yl(hd)}</h2>`;
         lastH = hd;
       }
     }
