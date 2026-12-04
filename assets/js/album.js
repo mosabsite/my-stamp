@@ -1291,12 +1291,24 @@
     });
     window.__PRIVP = window.__PRIVP || {};
     new Set(meta.stamps.filter((st) => Number.isInteger(st.t)).map((st) => st.t)).forEach((n) => {
-      window.__PRIVP["t" + (tb + n)] = () => privOpenFile(key, dir + "/t" + n + ".bin");
+      window.__PRIVP["t" + (tb + n)] = () =>
+        privOpenFile(key, dir + "/t" + n + ".bin").catch((e) => {
+          privWarn();
+          throw e;
+        });
       window.__PRIVP["f" + (tb + n)] = () => loadPack("t" + (tb + n));
     });
   }
   let privLocked = [],
     privSlot = 0;
+  let privWarned = false;
+  function privWarn() {
+    if (privWarned) return;
+    privWarned = true;
+    toast(
+      "بعض صور الكتالوج الخاص ما انفتحت. غالباً ملفاته مرفوعة من تشفيرين مختلفين: شفّره مرة وحدة وارفع كل الملفات سوا.",
+    );
+  }
   async function privLoad() {
     if (privState || !CLOUD || !user || !plan || !plan.admin) return;
     if (typeof M === "undefined" || !M) {
@@ -1379,6 +1391,7 @@
     }
     <details class="pv-box"${cats.length ? "" : " open"}><summary>تشفير كتالوج جديد وتجهيزه للرفع</summary>
       <p class="note">اختر ملفات الكتالوج (meta.json وملفات t وf)، واكتب كلمة سر من 10 أحرف على الأقل. يتم التشفير على جهازك، ثم ينزل ملف zip فيه مجلد <b dir="ltr">Data</b> ترفعه على جيت هب كالمعتاد.</p>
+      ${cats.length ? `<label>المكان<select id="pv-dir"><option value="">كتالوج خاص جديد</option>${cats.map((c) => `<option value="${esc(c.dir)}"${cats.length === 1 ? " selected" : ""}>استبدال الكتالوج الخاص الموجود (${esc(c.dir)})</option>`).join("")}</select></label>` : ""}
       <label>ملفات الكتالوج<input id="pv-files" type="file" accept=".json,application/json" multiple></label>
       <label>كلمة السر<input id="pv-p1" type="password" autocomplete="new-password"></label>
       <label>أعد كتابة كلمة السر<input id="pv-p2" type="password" autocomplete="new-password"></label>
@@ -1448,10 +1461,11 @@
             t.onerror = bad;
             document.head.appendChild(t);
           });
+        const rep = ($("#pv-dir") || {}).value || "";
         const used = new Set(cats.map((c) => c.dir));
         let k = 1;
         while (used.has("p" + k)) k++;
-        const dir = "p" + k;
+        const dir = rep || "p" + k;
         const salt = b64e(crypto.getRandomValues(new Uint8Array(16)));
         const key = await privDerive(p1, salt);
         const zip = new JSZip();
@@ -1465,7 +1479,11 @@
         }
         zip.file(
           "Data/priv/index.json",
-          JSON.stringify({ v: 1, iter: PRIV_ITER, cats: cats.concat([{ dir, salt }]) }),
+          JSON.stringify({
+            v: 1,
+            iter: PRIV_ITER,
+            cats: cats.filter((c) => c.dir !== dir).concat([{ dir, salt }]),
+          }),
         );
         msg.textContent = "جارٍ تجهيز ملف zip…";
         const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
@@ -1480,7 +1498,8 @@
         }, 60000);
         privKeys[dir] = key;
         lsSet(PKEY + dir, b64e(await crypto.subtle.exportKey("raw", key)));
-        msg.textContent = "جاهز. نزل ملف zip: فك ضغطه وارفع مجلد Data على جيت هب، ثم أعد تحميل الموقع.";
+        msg.textContent =
+          "جاهز. نزل ملف zip: فك ضغطه وارفع مجلد Data كله برفعة وحدة على جيت هب، ثم أعد تحميل الموقع. لا تخلط ملفاته مع ملفات تشفير قديم.";
       } catch (e) {
         console.error(e);
         msg.textContent = "تعذّر التشفير: " + ((e && e.message) || e);
