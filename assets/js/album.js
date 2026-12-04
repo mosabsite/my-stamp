@@ -174,6 +174,11 @@
     user = u;
     plan = null;
     if (!u) {
+      if (typeof M !== "undefined" && M && M.baseBooks.some((b) => b.priv)) {
+        location.hash = "";
+        location.reload();
+        return;
+      }
       ALB = {};
       authMode = "in";
       updBtn();
@@ -184,6 +189,7 @@
     ALB = lsGet(key()) || {};
     updBtn();
     rerender();
+    if (plan && plan.admin) privLoad();
     try {
       const [m, a] = await Promise.all([
         sb.from("members").select("active,until").eq("user_id", u.id).maybeSingle(),
@@ -198,6 +204,7 @@
       updBtn();
       rerender();
       maybeMigrateEdits();
+      if (plan.admin) privLoad();
     } catch (err) {
       console.error(err);
       if (!plan) {
@@ -1191,6 +1198,138 @@
     };
   }
 
+  /* ---------- كتالوجات خاصة بالمدير: ملفات مشفّرة في Data/priv على جيت هب ---------- */
+  let privState = null; // null | 'loading' | 'done'
+  const PRIV_ITER = 250000,
+    PKEY = "syr-priv-key:";
+  const b64e = (u) => {
+    let s = "";
+    const a = new Uint8Array(u);
+    for (let i = 0; i < a.length; i += 0x8000)
+      s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+    return btoa(s);
+  };
+  const b64d = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+  async function privDerive(pass, salt) {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, [
+      "deriveKey",
+    ]);
+    return crypto.subtle.deriveKey(
+      { name: "PBKDF2", salt: b64d(salt), iterations: PRIV_ITER, hash: "SHA-256" },
+      base,
+      { name: "AES-GCM", length: 256 },
+      true,
+      ["encrypt", "decrypt"],
+    );
+  }
+  async function privEnc(key, bytes) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes));
+    const out = new Uint8Array(12 + ct.length);
+    out.set(iv);
+    out.set(ct, 12);
+    return out;
+  }
+  async function privDec(key, buf) {
+    const a = new Uint8Array(buf);
+    return new TextDecoder().decode(
+      await crypto.subtle.decrypt({ name: "AES-GCM", iv: a.subarray(0, 12) }, key, a.subarray(12)),
+    );
+  }
+  async function privFetch(path) {
+    const r = await fetch(DD() + "priv/" + path, { cache: "no-cache" });
+    if (!r.ok) throw new Error(path + " " + r.status);
+    return r;
+  }
+  async function privIndex() {
+    try {
+      return await (await privFetch("index.json")).json();
+    } catch (e) {
+      return null;
+    }
+  }
+  const privKeys = {};
+  async function privKeyFor(c) {
+    if (privKeys[c.dir]) return privKeys[c.dir];
+    const t = lsGet(PKEY + c.dir);
+    if (!t) return null;
+    try {
+      return (privKeys[c.dir] = await crypto.subtle.importKey("raw", b64d(t), "AES-GCM", true, [
+        "encrypt",
+        "decrypt",
+      ]));
+    } catch (e) {
+      return null;
+    }
+  }
+  async function privOpenFile(key, path) {
+    return JSON.parse(await privDec(key, await (await privFetch(path)).arrayBuffer()));
+  }
+  function privMerge(dir, key, meta, slot) {
+    const bi = 900 + slot,
+      cb = 20000 + slot * 2000,
+      tb = 900000 + slot * 1000;
+    const book = Object.assign({}, meta.book, { i: bi, kind: "priv", priv: true });
+    if (!KIND0.priv) {
+      KIND0.priv = { n: "كتالوجات خاصة", d: "لا يراها أحد غير مدير الموقع" };
+      KORDER0.push("priv");
+    }
+    M.baseBooks.push(book);
+    meta.cats.forEach((c) =>
+      M.baseCats.push({ i: cb + c.i, n: c.n, d: c.d || "", p: c.p || undefined, b: bi, cnt: 0, cover: "" }),
+    );
+    const g0 = M.baseGroups.length;
+    meta.groups.forEach((g) => M.baseGroups.push(Object.assign({}, g, { cat: cb + g.cat })));
+    M.stamps = M.stamps.filter((s) => !s.custom);
+    meta.stamps.forEach((st) => {
+      const s = Object.assign({}, st);
+      s.g = s.g0 = g0 + st.g;
+      s.k = M.stamps.length;
+      if (Number.isInteger(st.t)) s.t = tb + st.t;
+      if (Number.isInteger(st.i)) s.i = tb + st.i;
+      M.stamps.push(s);
+    });
+    window.__PRIVP = window.__PRIVP || {};
+    new Set(meta.stamps.filter((st) => Number.isInteger(st.t)).map((st) => st.t)).forEach((n) => {
+      window.__PRIVP["t" + (tb + n)] = () => privOpenFile(key, dir + "/t" + n + ".bin");
+      window.__PRIVP["f" + (tb + n)] = () => loadPack("t" + (tb + n));
+    });
+  }
+  let privLocked = [],
+    privSlot = 0;
+  async function privLoad() {
+    if (privState || !CLOUD || !user || !plan || !plan.admin) return;
+    if (typeof M === "undefined" || !M) {
+      setTimeout(privLoad, 400);
+      return;
+    }
+    privState = "loading";
+    privLocked = [];
+    const idx = await privIndex();
+    let n = 0;
+    for (const c of (idx && idx.cats) || []) {
+      const key = await privKeyFor(c);
+      if (!key) {
+        privLocked.push(c);
+        continue;
+      }
+      try {
+        privMerge(c.dir, key, await privOpenFile(key, c.dir + "/meta.bin"), privSlot++);
+        n++;
+      } catch (e) {
+        console.warn("private", c.dir, e);
+        privLocked.push(c);
+      }
+    }
+    privState = "done";
+    if (n) {
+      applyEdits();
+      rerender();
+    }
+    if (privLocked.length && location.hash !== "#admin")
+      toast("في كتالوج خاص مقفل. افتحه من «لوحة المدير» بكلمة السر.");
+  }
+
   /* ---------- لوحة المشتركين للمدير ---------- */
   let admFilt = "all",
     admQ = "";
@@ -1213,7 +1352,142 @@
       .querySelectorAll("[data-h]")
       .forEach((x) => (x.onclick = () => go(x.dataset.h)));
     adminPanel();
+    privPanel();
   };
+  async function privPanel() {
+    const wrap = $("#app .admpg");
+    if (!wrap) return;
+    let box = $("#al-priv");
+    if (!box) {
+      box = document.createElement("section");
+      box.className = "admin priv";
+      box.id = "al-priv";
+      wrap.appendChild(box);
+    }
+    const idx = await privIndex();
+    const cats = (idx && idx.cats) || [];
+    if (!box.isConnected) return;
+    const open = M ? M.baseBooks.filter((b) => b.priv).map((b) => b.n) : [];
+    box.innerHTML = `<h2>الكتالوجات الخاصة</h2>
+    <p class="note">ملفاتها مشفّرة بكلمة سر في مجلد <b dir="ltr">Data/priv</b> على جيت هب. أي أحد يفتحها يرى حروفاً بلا معنى، والموقع يفكّها عندك فقط.</p>
+    <p class="note">${cats.length ? `على الموقع ${cats.length} كتالوج خاص.${open.length ? " مفتوح الآن: <b>" + open.map(esc).join("، ") + "</b>." : ""}${privLocked.length ? " <b>مقفل: " + privLocked.length + "</b>." : ""}` : "لا توجد كتالوجات خاصة على الموقع بعد."}</p>
+    ${
+      privLocked.length
+        ? `<div class="pv-box"><h3>فتح الكتالوج الخاص</h3><label>كلمة السر<input id="pv-pass" type="password" autocomplete="current-password"></label>
+      <label class="chk"><input id="pv-rem" type="checkbox" checked> تذكّرها على هذا الجهاز</label><button class="btn" id="pv-open" type="button">فتح</button><div class="msg" id="pv-omsg"></div></div>`
+        : ""
+    }
+    <details class="pv-box"${cats.length ? "" : " open"}><summary>تشفير كتالوج جديد وتجهيزه للرفع</summary>
+      <p class="note">اختر ملفات الكتالوج (meta.json وملفات t وf)، واكتب كلمة سر من 10 أحرف على الأقل. يتم التشفير على جهازك، ثم ينزل ملف zip فيه مجلد <b dir="ltr">Data</b> ترفعه على جيت هب كالمعتاد.</p>
+      <label>ملفات الكتالوج<input id="pv-files" type="file" accept=".json,application/json" multiple></label>
+      <label>كلمة السر<input id="pv-p1" type="password" autocomplete="new-password"></label>
+      <label>أعد كتابة كلمة السر<input id="pv-p2" type="password" autocomplete="new-password"></label>
+      <button class="btn" id="pv-enc" type="button">شفّر وجهّز ملف الرفع</button><div class="msg" id="pv-emsg"></div></details>`;
+    const ob = $("#pv-open");
+    if (ob)
+      ob.onclick = async () => {
+        const pass = $("#pv-pass").value,
+          msg = $("#pv-omsg");
+        if (!pass) {
+          msg.textContent = "اكتب كلمة السر";
+          return;
+        }
+        ob.disabled = true;
+        msg.textContent = "جارٍ الفتح…";
+        let n = 0,
+          bad = 0;
+        for (const c of privLocked.slice()) {
+          try {
+            const key = await privDerive(pass, c.salt);
+            const meta = await privOpenFile(key, c.dir + "/meta.bin");
+            privKeys[c.dir] = key;
+            if ($("#pv-rem").checked) lsSet(PKEY + c.dir, b64e(await crypto.subtle.exportKey("raw", key)));
+            privMerge(c.dir, key, meta, privSlot++);
+            privLocked = privLocked.filter((x) => x !== c);
+            n++;
+          } catch (e) {
+            bad++;
+          }
+        }
+        ob.disabled = false;
+        if (n) {
+          applyEdits();
+          toast("فُتح " + n + " كتالوج خاص");
+          privPanel();
+        } else msg.textContent = bad ? "كلمة السر غير صحيحة" : "";
+      };
+    $("#pv-enc").onclick = async () => {
+      const files = [...$("#pv-files").files],
+        p1 = $("#pv-p1").value,
+        msg = $("#pv-emsg"),
+        btn = $("#pv-enc");
+      if (!files.length) {
+        msg.textContent = "اختر ملفات الكتالوج";
+        return;
+      }
+      if (!files.some((f) => f.name === "meta.json")) {
+        msg.textContent = "لازم تختار meta.json مع باقي الملفات";
+        return;
+      }
+      if (p1.length < 10) {
+        msg.textContent = "كلمة السر قصيرة. اكتب 10 أحرف على الأقل";
+        return;
+      }
+      if (p1 !== $("#pv-p2").value) {
+        msg.textContent = "كلمتا السر غير متطابقتين";
+        return;
+      }
+      btn.disabled = true;
+      try {
+        msg.textContent = "جارٍ تحميل أداة الضغط…";
+        if (!window.JSZip)
+          await new Promise((ok, bad) => {
+            const t = document.createElement("script");
+            t.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+            t.onload = ok;
+            t.onerror = bad;
+            document.head.appendChild(t);
+          });
+        const used = new Set(cats.map((c) => c.dir));
+        let k = 1;
+        while (used.has("p" + k)) k++;
+        const dir = "p" + k;
+        const salt = b64e(crypto.getRandomValues(new Uint8Array(16)));
+        const key = await privDerive(p1, salt);
+        const zip = new JSZip();
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          msg.textContent = `جارٍ التشفير ${i + 1} من ${files.length}…`;
+          zip.file(
+            "Data/priv/" + dir + "/" + f.name.replace(/\.json$/, ".bin"),
+            await privEnc(key, new Uint8Array(await f.arrayBuffer())),
+          );
+        }
+        zip.file(
+          "Data/priv/index.json",
+          JSON.stringify({ v: 1, iter: PRIV_ITER, cats: cats.concat([{ dir, salt }]) }),
+        );
+        msg.textContent = "جارٍ تجهيز ملف zip…";
+        const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "private-catalog-" + dir + ".zip";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        }, 60000);
+        privKeys[dir] = key;
+        lsSet(PKEY + dir, b64e(await crypto.subtle.exportKey("raw", key)));
+        msg.textContent = "جاهز. نزل ملف zip: فك ضغطه وارفع مجلد Data على جيت هب، ثم أعد تحميل الموقع.";
+      } catch (e) {
+        console.error(e);
+        msg.textContent = "تعذّر التشفير: " + ((e && e.message) || e);
+      }
+      btn.disabled = false;
+    };
+  }
   async function adminPanel() {
     const box = $("#al-admin");
     if (!box || !plan || !plan.admin) return;

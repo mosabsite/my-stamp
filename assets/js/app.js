@@ -71,6 +71,13 @@ function loadPack(n) {
   if (packWait[n]) return packWait[n];
   return (packWait[n] = new Promise((res) => {
     packRes[n] = res;
+    const pp = window.__PRIVP && window.__PRIVP[n];
+    if (pp) {
+      pp()
+        .then((j) => window.__PACK(n, j))
+        .catch(() => window.__PACK(n, {}));
+      return;
+    }
     loadScript(DD() + n + ".js")
       .catch(() => getJSON(DD() + n + ".json").then((j) => window.__PACK(n, j)))
       .catch(() => window.__PACK(n, {}));
@@ -2021,7 +2028,7 @@ function showBook(bi) {
   if ($("#bk-reset") && window.openBookReset) $("#bk-reset").onclick = () => openBookReset(bi);
   scrollTo(0, 0);
 }
-const KIND0 = {
+let KIND0 = {
   postal: {
     n: "الطوابع البريدية",
     d: "مقسّمة حسب الفترة: الاحتلال الفرنسي، والانتداب الفرنسي، والجمهورية السورية، والجمهورية العربية المتحدة، والجمهورية العربية السورية",
@@ -2030,7 +2037,7 @@ const KIND0 = {
   fair: { n: "ليبل معرض دمشق الدولي", d: "ليبلات معرض دمشق الدولي ودوراته" },
   cinderella: { n: "طوابع سندريلا", d: "ليبلات وطوابع غير بريدية وغير مالية" },
 };
-const KORDER0 = ["postal", "fiscal", "fair", "cinderella"];
+let KORDER0 = ["postal", "fiscal", "fair", "cinderella"];
 let KIND = Object.assign({}, KIND0),
   KORDER = KORDER0.slice();
 const kindOf = (b) => b.kind || "fiscal";
