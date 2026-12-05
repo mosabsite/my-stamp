@@ -268,6 +268,7 @@ function applyEdits() {
     .forEach(([id, x]) => {
       const g0 = gIndex[x.g];
       if (g0 == null) return;
+      const XI = (M.xinfo || {})[id] || {};
       M.stamps.push({
         id: "x:" + id,
         eid: id,
@@ -279,6 +280,8 @@ function applyEdits() {
         img: x.img || null,
         g0,
         k: M.stamps.length,
+        cn: XI.cn,
+        ci: XI.ci,
       });
     });
   M.stamps.forEach((s) => {
@@ -349,7 +352,23 @@ function applyEdits() {
     s.cat = g.cat;
     s.year = g.year;
     s.ly = M.groups[g.root].year;
-    s.n = norm(s.v + " " + s.c + " " + g.t + " " + g.code + " " + g.year + " " + (_cn[g.cat] || ""));
+    s.n = norm(
+      s.v +
+        " " +
+        s.c +
+        " " +
+        g.t +
+        " " +
+        g.code +
+        " " +
+        g.year +
+        " " +
+        (_cn[g.cat] || "") +
+        " " +
+        Object.entries(s.cn || {})
+          .map(([k, v]) => k + " " + v + " " + k + v)
+          .join(" "),
+    );
     s.hidden = !!(ED.hide[s.id] || M.gpath(s.g).some((x) => ED.hide[M.groups[x].id]));
     if (s.hidden) {
       s.cat = -1;
@@ -2495,6 +2514,47 @@ function gotoGroup(gi, ci) {
     } else if (++n > 40) clearInterval(t);
   }, 60);
 }
+function grpInfo(gi) {
+  const L = M.stamps.filter((s) => s.g === gi && s.cn && Object.keys(s.cn).length);
+  if (!L.length) return "";
+  const CN = [
+    ["Scott", "سكوت"],
+    ["Michel", "ميشيل"],
+    ["Yvert", "إيفير"],
+    ["SG", "غيبونز"],
+  ];
+  const rng = (k) => {
+    const v = L.map((s) => s.cn[k]).filter(Boolean);
+    if (!v.length) return "";
+    const a = v[0],
+      b = v[v.length - 1];
+    return a === b ? a : a + "–" + b;
+  };
+  const parts = CN.map(([k, n]) => {
+    const r = rng(k);
+    return r ? `<span><small>${n}</small> <bdi dir="ltr">${esc(r)}</bdi></span>` : "";
+  }).filter(Boolean);
+  const same = (k) => {
+    const v = L.map((s) => (s.ci || {})[k]);
+    return v.every((x) => x && x === v[0]) ? v[0] : "";
+  };
+  const F = [
+    ["d", "تاريخ الإصدار"],
+    ["pf", "الأسنان"],
+    ["pt", "الطباعة"],
+    ["dg", "المصمم"],
+    ["wm", "العلامة المائية"],
+  ]
+    .map(([k, n]) => {
+      const x = same(k);
+      return x
+        ? `<span><small>${n}</small> ${k === "d" || k === "pf" ? `<bdi dir="ltr">${esc(x)}</bdi>` : esc(x)}</span>`
+        : "";
+    })
+    .filter(Boolean);
+  const ds = same("ds");
+  return `<div class="ginfo">${parts.length ? `<div class="gi-c">${parts.join("")}</div>` : ""}${F.length ? `<div class="gi-f">${F.join("")}</div>` : ""}${ds ? `<p>${esc(ds)}</p>` : ""}</div>`;
+}
 function showSearch(q) {
   if (!document.getElementById("sall-css"))
     document.head.insertAdjacentHTML(
@@ -2596,7 +2656,7 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
   const close = () => closeTo(0);
   const hdr = (gi, depth) => {
     const g = M.groups[gi];
-    return `<div class="grp${depth ? " sub" : ""}${g.movedCat ? " gmoved" : ""}${selG.has(g.id) ? " sel" : ""}" data-gi="${gi}"><h3${editing ? ' draggable="true"' : ""} data-gh="${gi}"><label class="gsel" title="تحديد المجموعة"><input type="checkbox" data-gsel="${gi}" ${selG.has(g.id) ? "checked" : ""} aria-label="تحديد المجموعة"></label><span${tx("g:" + g.id + ":t")}>${esc(g.t)}</span><span class="gord"><button class="gmv" data-gup="${gi}" title="رفع المجموعة" aria-label="رفع المجموعة">↑</button><button class="gmv" data-gdn="${gi}" title="تنزيل المجموعة" aria-label="تنزيل المجموعة">↓</button></span><button class="gmv" data-gmv="${gi}">نقل المجموعة</button><button class="gmv" data-gpar="${gi}">داخل مجموعة…</button><button class="gmv gadd" data-gadd="${gi}">＋ طابع</button><button class="gmv gopt" data-gopt="${gi}">⋯ خيارات</button><button class="gmv" data-gsub="${gi}">＋ مجموعة فرعية</button><button class="gmv" data-gbring="${gi}">جلب مجموعة إلى هنا…</button>${g.custom ? `<button class="gmv" data-gedit="${gi}">تعديل المجموعة</button>` : ""}</h3><div class="gm">${catSep ? yl(g.year) + " · " : ""}<bdi dir="ltr">${esc(g.code)}</bdi>${depth && g.year !== M.groups[g.root].year ? ` · ${yl(g.year)}` : ""}</div>${g.n ? `<p class="gnote"${tx("g:" + g.id + ":n")}>${esc(g.n)}</p>` : editing ? `<p class="gnote addnote"${tx("g:" + g.id + ":n")}>＋ ملاحظة للمجموعة</p>` : ""}`;
+    return `<div class="grp${depth ? " sub" : ""}${g.movedCat ? " gmoved" : ""}${selG.has(g.id) ? " sel" : ""}" data-gi="${gi}"><h3${editing ? ' draggable="true"' : ""} data-gh="${gi}"><label class="gsel" title="تحديد المجموعة"><input type="checkbox" data-gsel="${gi}" ${selG.has(g.id) ? "checked" : ""} aria-label="تحديد المجموعة"></label><span${tx("g:" + g.id + ":t")}>${esc(g.t)}</span><span class="gord"><button class="gmv" data-gup="${gi}" title="رفع المجموعة" aria-label="رفع المجموعة">↑</button><button class="gmv" data-gdn="${gi}" title="تنزيل المجموعة" aria-label="تنزيل المجموعة">↓</button></span><button class="gmv" data-gmv="${gi}">نقل المجموعة</button><button class="gmv" data-gpar="${gi}">داخل مجموعة…</button><button class="gmv gadd" data-gadd="${gi}">＋ طابع</button><button class="gmv gopt" data-gopt="${gi}">⋯ خيارات</button><button class="gmv" data-gsub="${gi}">＋ مجموعة فرعية</button><button class="gmv" data-gbring="${gi}">جلب مجموعة إلى هنا…</button>${g.custom ? `<button class="gmv" data-gedit="${gi}">تعديل المجموعة</button>` : ""}</h3><div class="gm">${catSep ? yl(g.year) + " · " : ""}<bdi dir="ltr">${esc(g.code)}</bdi>${depth && g.year !== M.groups[g.root].year ? ` · ${yl(g.year)}` : ""}</div>${g.n ? `<p class="gnote"${tx("g:" + g.id + ":n")}>${esc(g.n)}</p>` : editing ? `<p class="gnote addnote"${tx("g:" + g.id + ":n")}>＋ ملاحظة للمجموعة</p>` : ""}${grpInfo(gi)}`;
   };
   list.forEach((s) => {
     const g = M.groups[s.g];
@@ -2865,6 +2925,32 @@ function closeLB() {
   $("#lb").hidden = true;
   document.body.style.overflow = "";
 }
+function catInfo(s) {
+  const K = s.cn || {},
+    X = s.ci || {},
+    CN = [
+      ["Scott", "سكوت"],
+      ["Michel", "ميشيل"],
+      ["Yvert", "إيفير"],
+      ["SG", "غيبونز"],
+      ["Maury", "موري"],
+    ];
+  const ks = CN.filter(([k]) => K[k]);
+  const F = [
+    ["d", "تاريخ الإصدار"],
+    ["pf", "الأسنان"],
+    ["pt", "الطباعة"],
+    ["pr", "المطبعة"],
+    ["dg", "المصمم"],
+    ["sz", "القياس"],
+    ["wm", "العلامة المائية"],
+    ["cl", "اللون"],
+    ["q", "عدد النسخ"],
+  ].filter(([k]) => X[k]);
+  if (!ks.length && !F.length && !X.ds) return "";
+  return `${ks.length ? `<div><h5>أرقام الكتالوجات</h5><div class="cats">${ks.map(([k, n]) => `<div><small>${n}</small><b><bdi dir="ltr">${esc(K[k])}</bdi></b></div>`).join("")}</div></div>` : ""}
+    ${F.length || X.ds ? `<div><h5>معلومات الإصدار</h5>${F.length ? `<dl>${F.map(([k, n]) => `<dt>${n}</dt><dd>${k === "q" ? `<span class="num">${esc(X[k])}</span> نسخة` : k === "pf" || k === "sz" || k === "d" ? `<bdi dir="ltr">${esc(X[k])}</bdi>` : esc(X[k])}</dd>`).join("")}</dl>` : ""}${X.ds ? `<p class="desc">${esc(X.ds)}</p>` : ""}</div>` : ""}`;
+}
 function showLB() {
   const s = lbList[lbI],
     g = M.groups[s.g];
@@ -2895,9 +2981,10 @@ function showLB() {
   } else stage.insertAdjacentHTML("afterbegin", '<div class="no">لا تتوفر صورة لهذا الطابع</div>');
   $("#lb-side").innerHTML =
     `<div class="v"${tx("s:" + s.id + ":v")}>${esc(s.v) || (s.e ? "خطأ" : "فئة غير مذكورة")}</div>
-    <dl><dt>المجموعة</dt><dd>${esc(g.t)}</dd><dt>السنة</dt><dd>${yl(s.year)}</dd><dt>الرقم</dt><dd${tx("s:" + s.id + ":c")}><bdi dir="ltr">${esc(s.c) || (editing ? "＋" : "")}</bdi></dd>
+    <dl><dt>المجموعة</dt><dd>${esc(g.t)}</dd><dt>السنة</dt><dd>${yl(s.year)}</dd>${s.c || editing ? `<dt>الرقم</dt><dd${tx("s:" + s.id + ":c")}><bdi dir="ltr">${esc(s.c) || (editing ? "＋" : "")}</bdi></dd>` : ""}
       ${s.q ? `<dt>الكمية</dt><dd><span class="num">${esc(s.q)}</span> نسخة</dd>` : ""}<dt>${(M.bookBy[M.catBy[s.cat].b].kind || "fiscal") === "postal" ? "الفترة" : "الكتالوج"}</dt><dd>${esc(M.bookBy[M.catBy[s.cat].b].n)}</dd>
       <dt>القسم</dt><dd>${esc(M.catBy[s.cat].n)}</dd></dl>
+    ${catInfo(s)}
     ${s.e ? `<div class="note e"${tx("s:" + s.id + ":e")}><b>الخطأ:</b> ${esc(s.e)}</div>` : ""}
     ${s.f || s.nt || editing ? `<div class="guide"${tx("s:" + s.id + ":f", (s.f || []).join("\n"))}><h4>دليل الفروقات</h4>${!s.f && !s.nt ? "<p>＋ أضف فرقاً أو ملاحظة</p>" : ""}${s.f ? `<ul>${s.f.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${s.nt ? `<p>${esc(s.nt)}</p>` : ""}</div>` : ""}
     <div class="hint">للتكبير استخدم عجلة الفأرة أو انقر نقرتين، واسحب الصورة للتنقّل فيها، واستخدم الأسهم للانتقال بين الطوابع.</div>`;

@@ -986,6 +986,66 @@ footer .wrap {
   color: #6f8a83;
   font-size: 12.5px;
 }
+.ginfo {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+  display: grid;
+  gap: 4px;
+}
+.ginfo .gi-c,
+.ginfo .gi-f {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.ginfo small {
+  font-size: 11.5px;
+  opacity: 0.8;
+  font-weight: 600;
+}
+.ginfo .gi-c span {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.ginfo p {
+  margin: 0;
+}
+.lb-side .cats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.lb-side .cats div {
+  background: #1a2421;
+  border: 1px solid rgb(255 255 255/0.07);
+  border-radius: 8px;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lb-side .cats small {
+  color: #8fa7a0;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.lb-side .cats b {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.lb-side h5 {
+  margin: 0 0 6px;
+  color: #8fa7a0;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.lb-side .desc {
+  color: #c9d6d2;
+  font-size: 13.5px;
+  line-height: 1.7;
+  margin: 8px 0 0;
+}
 @media (max-width: 860px) {
   .lb {
     grid-template-columns: 1fr;
