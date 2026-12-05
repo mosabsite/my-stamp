@@ -2026,6 +2026,18 @@
         <label>الرقم في الكتالوج<input id="sp-c" maxlength="40" dir="ltr" value="${esc(s.c || "")}" placeholder="اختياري"></label></div></div>
     <div class="sp-xs"><span class="lbl">صور إضافية للطابع (الظهر، نسخة مستعملة، متغير…)</span><div class="sp-xl" id="sp-xl"></div>
       <label class="sp-xadd">＋ إضافة صور<input id="sp-xf" type="file" accept="image/*" multiple hidden></label></div>
+    <div class="sp-cn"><span class="lbl">أرقام الكتالوجات (اكتب الرقم فقط، مثلاً 180c)</span><div class="sp-cng">${[
+      ["Scott", "سكوت"],
+      ["Michel", "ميشيل"],
+      ["Yvert", "إيفير وتيلييه"],
+      ["SG", "ستانلي غيبونز"],
+      ["Maury", "موري"],
+    ]
+      .map(
+        ([k, n]) =>
+          `<label>${n}<input data-cn="${k}" maxlength="30" dir="ltr" value="${esc((s.cn || {})[k] || "")}"></label>`,
+      )
+      .join("")}</div></div>
     <label>ملاحظة أو فرق (كل سطر لوحده)<textarea id="sp-n" rows="2" maxlength="600">${esc(notes)}</textarea></label>
     <div class="sp-place"><div><span class="lbl">المكان</span><b>${esc(P.name)}</b><small>${esc(P.where)} · ${esc(P.y)}</small></div>
       <button type="button" class="pri2" id="sp-mv">نقل إلى مكان آخر…</button></div>
@@ -2124,6 +2136,24 @@
             ED.imgs[s.id] = newImg;
             await saveDoc("imgs", safeId(s.id), { sid: s.id, img: newImg });
           }
+        }
+        {
+          const now = {};
+          d.querySelectorAll("[data-cn]").forEach((i) => {
+            const v = i.value.trim();
+            if (v) now[i.dataset.cn] = v;
+          });
+          const base = s.cn0 || {},
+            diff = {};
+          new Set([...Object.keys(base), ...Object.keys(now)]).forEach((k) => {
+            if ((base[k] || "") !== (now[k] || "")) diff[k] = now[k] || "";
+          });
+          const old = JSON.stringify((ED.cnx || {})[s.id] || {});
+          ED.cnx = ED.cnx || {};
+          if (Object.keys(diff).length) ED.cnx[s.id] = diff;
+          else delete ED.cnx[s.id];
+          if (JSON.stringify(ED.cnx[s.id] || {}) !== old)
+            await saveDoc("cnx", safeId(s.id), ED.cnx[s.id] ? { sid: s.id, cn: ED.cnx[s.id] } : null);
         }
         if (xsCh) {
           ED.ximgs = ED.ximgs || {};

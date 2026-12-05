@@ -176,6 +176,7 @@ function applyEdits() {
   ED.stamps = ED.stamps || {};
   ED.imgs = ED.imgs || {};
   ED.ximgs = ED.ximgs || {};
+  ED.cnx = ED.cnx || {};
   ED.order = ED.order || {};
   ED.texts = ED.texts || {};
   ED.kinds = ED.kinds || {};
@@ -288,6 +289,17 @@ function applyEdits() {
   M.stamps.forEach((s) => {
     if (!s.custom) s.img = ED.imgs[s.id] || null;
     s.ximgs = (ED.ximgs && ED.ximgs[s.id]) || [];
+    if (s.cn0 === undefined) s.cn0 = s.cn || null;
+    {
+      const cx = ED.cnx && ED.cnx[s.id];
+      if (cx) {
+        const o = Object.assign({}, s.cn0 || {}, cx);
+        Object.keys(o).forEach((k) => {
+          if (!o[k]) delete o[k];
+        });
+        s.cn = Object.keys(o).length ? o : undefined;
+      } else s.cn = s.cn0 || undefined;
+    }
     if (s.v0 === undefined) {
       s.v0 = s.v;
       s.c0 = s.c;
@@ -634,6 +646,7 @@ async function initEditing() {
         stamps: {},
         imgs: {},
         ximgs: {},
+        cnx: {},
         order: {},
         texts: {},
         kinds: {},
@@ -651,6 +664,12 @@ async function initEditing() {
         (await dbh.collection("gparent").get()).docs.forEach((d) => {
           const x = d.data();
           if (x && x.gid) E.gparent[x.gid] = x.to;
+        });
+      } catch (e) {}
+      try {
+        (await dbh.collection("cnx").get()).docs.forEach((d) => {
+          const x = d.data();
+          if (x && x.sid) E.cnx[x.sid] = x.cn;
         });
       } catch (e) {}
       try {
