@@ -339,6 +339,8 @@ function applyEdits() {
       return a;
     };
   }
+  const _cn = {};
+  M.cats.forEach((c) => (_cn[c.i] = String(c.n || "").replace(/\d{4}\s*[–-]\s*\d{4}|\d{4}/g, "")));
   M.stamps.forEach((s) => {
     const to = ED.moves[s.id];
     s.g = to != null && gIndex[to] != null ? gIndex[to] : s.g0;
@@ -347,7 +349,7 @@ function applyEdits() {
     s.cat = g.cat;
     s.year = g.year;
     s.ly = M.groups[g.root].year;
-    s.n = norm(s.v + " " + s.c + " " + g.t + " " + g.code);
+    s.n = norm(s.v + " " + s.c + " " + g.t + " " + g.code + " " + g.year + " " + (_cn[g.cat] || ""));
     s.hidden = !!(ED.hide[s.id] || M.gpath(s.g).some((x) => ED.hide[M.groups[x].id]));
     if (s.hidden) {
       s.cat = -1;
@@ -1887,6 +1889,14 @@ function route() {
   } catch (e) {
     console.error(e);
   }
+  try {
+    const qi = $("#q"),
+      bi = view && view.kind === "search" ? searchScope : curBook(),
+      b = bi != null && M ? M.bookBy[bi] : null;
+    qi.placeholder = b
+      ? "ابحث في «" + b.n + "»: الاسم أو القيمة أو السنة"
+      : "ابحث بالفئة أو الرقم أو المجموعة";
+  } catch (e) {}
   return r;
 }
 function route0() {
@@ -2486,12 +2496,24 @@ function gotoGroup(gi, ci) {
   }, 60);
 }
 function showSearch(q) {
-  const nq = norm(q),
-    list = M.stamps.filter((s) => s.n.includes(nq));
+  if (!document.getElementById("sall-css"))
+    document.head.insertAdjacentHTML(
+      "beforeend",
+      '<style id="sall-css">.sall{background:none;border:0;padding:0;font:inherit;color:var(--brand);text-decoration:underline;cursor:pointer}</style>',
+    );
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const sb = searchScope != null ? M.bookBy[searchScope] : null;
+  if (!sb) searchScope = null;
+  const inScope = (s) => {
+    if (!sb) return true;
+    const c = M.catBy[s.cat];
+    return !!c && c.b === sb.i;
+  };
+  const list = M.stamps.filter((s) => s.n && inScope(s) && words.every((w) => s.n.includes(w)));
   view = { kind: "search" };
   $("#app").innerHTML =
-    `<div class="wrap"><div class="crumbs"><button data-h="">الرئيسية</button><span>/</span><span>البحث</span></div>
-    <div class="phead"><div><h1>نتائج البحث</h1><p>«${esc(q)}» · <span class="num">${list.length}</span> طابع</p></div></div>
+    `<div class="wrap"><div class="crumbs"><button data-h="">الرئيسية</button><span>/</span>${sb ? `<button data-h="b${sb.i}">${esc(sb.n)}</button><span>/</span>` : ""}<span>البحث</span></div>
+    <div class="phead"><div><h1>نتائج البحث</h1><p>«${esc(q)}» · <span class="num">${list.length}</span> طابع${sb ? ` في «${esc(sb.n)}» · <button type="button" class="sall" id="sall">ابحث في كل الموقع</button>` : ""}</p></div></div>
     <div id="body" style="padding-block:10px 40px"></div></div>`;
   $("#app")
     .querySelectorAll("[data-h]")
@@ -2502,6 +2524,11 @@ function showSearch(q) {
           go(b.dataset.h);
         }),
     );
+  if ($("#sall"))
+    $("#sall").onclick = () => {
+      searchScope = null;
+      showSearch(q);
+    };
   renderStamps($("#body"), list.slice(0, 500), { catSep: true });
   // من نتيجة البحث إلى المجموعة في قسمها
   $("#body")
@@ -2970,13 +2997,25 @@ stage.addEventListener("pointercancel", up);
 
 /* search */
 let qt;
+var searchScope = null;
+function curBook() {
+  if (!view) return null;
+  if (view.kind === "book") return view.bi;
+  if (view.kind === "cat") {
+    const c = M.catBy[view.ci];
+    return c ? c.b : null;
+  }
+  return null;
+}
 function schedule() {
   clearTimeout(qt);
   qt = setTimeout(() => {
     if (!M) return;
     const q = $("#q").value.trim();
-    if (q) go("search");
-    else if (location.hash === "#search") go("");
+    if (q) {
+      if (location.hash !== "#search") searchScope = curBook();
+      go("search");
+    } else if (location.hash === "#search") go(searchScope != null ? "b" + searchScope : "");
   }, 300);
 }
 $("#q").addEventListener("input", schedule);
