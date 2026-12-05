@@ -841,7 +841,7 @@ footer .wrap {
 .lb-main {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   min-width: 0;
   min-height: 0;
 }
@@ -874,6 +874,40 @@ footer .wrap {
 }
 .ic:disabled {
   opacity: 0.3;
+}
+.lb-alts {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+.lb-alts button {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.lb-alts button img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.lb-alts button.on {
+  border-color: var(--brand, #2b8a6e);
+}
+.st .badge.pics {
+  top: 8px;
+  inset-inline-start: auto;
+  inset-inline-end: 8px;
+  background: var(--sunk);
+  color: var(--brand);
+  border: 1px solid var(--line);
 }
 .lb-stage {
   position: relative;

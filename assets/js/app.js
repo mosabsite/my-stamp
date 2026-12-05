@@ -175,6 +175,7 @@ function applyEdits() {
   ED.catmeta = ED.catmeta || {};
   ED.stamps = ED.stamps || {};
   ED.imgs = ED.imgs || {};
+  ED.ximgs = ED.ximgs || {};
   ED.order = ED.order || {};
   ED.texts = ED.texts || {};
   ED.kinds = ED.kinds || {};
@@ -286,6 +287,7 @@ function applyEdits() {
     });
   M.stamps.forEach((s) => {
     if (!s.custom) s.img = ED.imgs[s.id] || null;
+    s.ximgs = (ED.ximgs && ED.ximgs[s.id]) || [];
     if (s.v0 === undefined) {
       s.v0 = s.v;
       s.c0 = s.c;
@@ -631,6 +633,7 @@ async function initEditing() {
         catmeta: {},
         stamps: {},
         imgs: {},
+        ximgs: {},
         order: {},
         texts: {},
         kinds: {},
@@ -648,6 +651,12 @@ async function initEditing() {
         (await dbh.collection("gparent").get()).docs.forEach((d) => {
           const x = d.data();
           if (x && x.gid) E.gparent[x.gid] = x.to;
+        });
+      } catch (e) {}
+      try {
+        (await dbh.collection("ximgs").get()).docs.forEach((d) => {
+          const x = d.data();
+          if (x && x.sid && Array.isArray(x.imgs)) E.ximgs[x.sid] = x.imgs;
         });
       } catch (e) {}
       for (const cn of ["kinds", "books"])
@@ -2688,7 +2697,7 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
     }
     const hp = Number.isInteger(s.i) || !!s.img;
     const fd = (s.f || []).find((x) => !/^النوع \(/.test(x));
-    html += `<button class="st${s.moved ? " moved" : ""}${selS.has(s.id) ? " ssel-on" : ""}" data-k="${s.k}"><span class="mv" data-mv="${s.k}" role="button" aria-label="نقل الطابع" title="نقل الطابع">⇄</span><span class="mv se" data-se="${s.k}" role="button" aria-label="تعديل الطابع أو صورته" title="تعديل الطابع أو صورته">✎</span>${s.custom ? '<span class="badge add">مضاف</span>' : ""}<span class="ordb"><span role="button" data-ord="-1" data-ok="${s.k}" title="تقديم الطابع" aria-label="تقديم الطابع">→</span><span role="button" data-ord="1" data-ok="${s.k}" title="تأخير الطابع" aria-label="تأخير الطابع">←</span></span><span class="ssel" title="تحديد الطابع"><input type="checkbox" data-ssel="${s.k}" ${selS.has(s.id) ? "checked" : ""} aria-label="تحديد الطابع"></span>${s.e ? '<span class="badge e">خطأ</span>' : s.f ? '<span class="badge f">فرق</span>' : ""}
+    html += `<button class="st${s.moved ? " moved" : ""}${selS.has(s.id) ? " ssel-on" : ""}" data-k="${s.k}"><span class="mv" data-mv="${s.k}" role="button" aria-label="نقل الطابع" title="نقل الطابع">⇄</span><span class="mv se" data-se="${s.k}" role="button" aria-label="تعديل الطابع أو صورته" title="تعديل الطابع أو صورته">✎</span>${s.custom ? '<span class="badge add">مضاف</span>' : ""}${s.ximgs && s.ximgs.length ? `<span class="badge pics" title="صور إضافية">${s.ximgs.length + 1} صور</span>` : ""}<span class="ordb"><span role="button" data-ord="-1" data-ok="${s.k}" title="تقديم الطابع" aria-label="تقديم الطابع">→</span><span role="button" data-ord="1" data-ok="${s.k}" title="تأخير الطابع" aria-label="تأخير الطابع">←</span></span><span class="ssel" title="تحديد الطابع"><input type="checkbox" data-ssel="${s.k}" ${selS.has(s.id) ? "checked" : ""} aria-label="تحديد الطابع"></span>${s.e ? '<span class="badge e">خطأ</span>' : s.f ? '<span class="badge f">فرق</span>' : ""}
       ${s.img ? `<span class="ph"><img src="${s.img}" alt="${esc(s.v)}"></span>` : `<span class="ph ${hp ? "load" : "none"}" data-p="${hp ? s.t : ""}">${hp ? "" : "لا تتوفر صورة"}</span>`}
       <span class="in"><span class="v"${tx("s:" + s.id + ":v")}>${esc(s.v) || (s.e ? "خطأ" : "—")}</span>${fd ? `<span class="df">${esc(fd)}</span>` : ""}${s.q ? `<span class="cd qn">${esc(s.q)} نسخة</span>` : s.c && s.c !== s.v ? `<span class="cd">${esc(s.c)}</span>` : ""}</span></button>`;
   });
@@ -2988,6 +2997,39 @@ function showLB() {
     ${s.e ? `<div class="note e"${tx("s:" + s.id + ":e")}><b>الخطأ:</b> ${esc(s.e)}</div>` : ""}
     ${s.f || s.nt || editing ? `<div class="guide"${tx("s:" + s.id + ":f", (s.f || []).join("\n"))}><h4>دليل الفروقات</h4>${!s.f && !s.nt ? "<p>＋ أضف فرقاً أو ملاحظة</p>" : ""}${s.f ? `<ul>${s.f.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${s.nt ? `<p>${esc(s.nt)}</p>` : ""}</div>` : ""}
     <div class="hint">للتكبير استخدم عجلة الفأرة أو انقر نقرتين، واسحب الصورة للتنقّل فيها، واستخدم الأسهم للانتقال بين الطوابع.</div>`;
+  {
+    const al = $("#lb-alts"),
+      X = s.ximgs || [];
+    if (!X.length) {
+      al.hidden = true;
+      al.innerHTML = "";
+    } else {
+      const main = s.img || picFor(s) || "";
+      al.innerHTML = [main, ...X]
+        .map(
+          (u, n) =>
+            `<button type="button" data-alt="${n}" class="${n ? "" : "on"}" aria-label="الصورة ${n + 1}">${u ? `<img src="${u}" alt="">` : "<span>1</span>"}</button>`,
+        )
+        .join("");
+      al.hidden = false;
+      al.querySelectorAll("[data-alt]").forEach(
+        (b) =>
+          (b.onclick = (e) => {
+            e.stopPropagation();
+            const n = +b.dataset.alt;
+            const u = n ? X[n - 1] : s.img || picFor(s);
+            if (u) {
+              img.src = u;
+              img.hidden = false;
+              stage.querySelector(".no")?.remove();
+            }
+            Z = { s: 1, x: 0, y: 0 };
+            applyZ();
+            al.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+          }),
+      );
+    }
+  }
   $("#lb-prev").disabled = lbI <= 0;
   $("#lb-next").disabled = lbI >= lbList.length - 1;
   if (window.albSide) albSide(s);

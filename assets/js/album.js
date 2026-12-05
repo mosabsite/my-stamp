@@ -2014,6 +2014,8 @@
       P = gPath(s.g),
       x = s.custom ? ED.stamps[s.eid] : null;
     let newImg = null;
+    let xs = ((ED.ximgs || {})[s.id] || []).slice(),
+      xsCh = false;
     const cur = picFor(s),
       notes = (s.f || []).join("\n");
     const d = document.createElement("div");
@@ -2022,6 +2024,8 @@
     <div class="sp-top"><label class="sp-img" title="تغيير الصورة"><span class="pv">${cur ? `<img src="${cur}" alt="">` : "<span>لا توجد صورة</span>"}</span><span class="sp-ch">تغيير الصورة</span><input id="sp-f" type="file" accept="image/*" hidden></label>
       <div class="sp-f"><label>القيمة<input id="sp-v" maxlength="80" value="${esc(s.v || "")}" placeholder="مثال: 25 قرش"></label>
         <label>الرقم في الكتالوج<input id="sp-c" maxlength="40" dir="ltr" value="${esc(s.c || "")}" placeholder="اختياري"></label></div></div>
+    <div class="sp-xs"><span class="lbl">صور إضافية للطابع (الظهر، نسخة مستعملة، متغير…)</span><div class="sp-xl" id="sp-xl"></div>
+      <label class="sp-xadd">＋ إضافة صور<input id="sp-xf" type="file" accept="image/*" multiple hidden></label></div>
     <label>ملاحظة أو فرق (كل سطر لوحده)<textarea id="sp-n" rows="2" maxlength="600">${esc(notes)}</textarea></label>
     <div class="sp-place"><div><span class="lbl">المكان</span><b>${esc(P.name)}</b><small>${esc(P.where)} · ${esc(P.y)}</small></div>
       <button type="button" class="pri2" id="sp-mv">نقل إلى مكان آخر…</button></div>
@@ -2043,6 +2047,38 @@
       } catch (_) {
         d.querySelector("#sp-msg").textContent = "تعذّر قراءة الصورة. اختر ملف صورة (JPG أو PNG).";
       }
+    };
+    const drawX = () => {
+      const el = d.querySelector("#sp-xl");
+      el.innerHTML = xs.length
+        ? xs
+            .map(
+              (u, n) =>
+                `<span class="sp-xi"><img src="${u}" alt=""><button type="button" data-xd="${n}" aria-label="حذف الصورة">✕</button></span>`,
+            )
+            .join("")
+        : "<small>لا توجد صور إضافية</small>";
+      el.querySelectorAll("[data-xd]").forEach(
+        (b) =>
+          (b.onclick = () => {
+            xs.splice(+b.dataset.xd, 1);
+            xsCh = true;
+            drawX();
+          }),
+      );
+    };
+    drawX();
+    d.querySelector("#sp-xf").onchange = async (e) => {
+      for (const f of [...e.target.files]) {
+        try {
+          xs.push(await shrinkImage(f, 900));
+          xsCh = true;
+        } catch (_) {
+          d.querySelector("#sp-msg").textContent = "تعذّر قراءة إحدى الصور.";
+        }
+      }
+      e.target.value = "";
+      drawX();
     };
     d.querySelector("#sp-mv").onclick = () => {
       close();
@@ -2088,6 +2124,12 @@
             ED.imgs[s.id] = newImg;
             await saveDoc("imgs", safeId(s.id), { sid: s.id, img: newImg });
           }
+        }
+        if (xsCh) {
+          ED.ximgs = ED.ximgs || {};
+          if (xs.length) ED.ximgs[s.id] = xs;
+          else delete ED.ximgs[s.id];
+          await saveDoc("ximgs", safeId(s.id), xs.length ? { sid: s.id, imgs: xs } : null);
         }
         applyEdits();
         close();
