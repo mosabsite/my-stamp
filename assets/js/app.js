@@ -389,6 +389,63 @@ function applyEdits() {
       s.n = "";
     }
   });
+  {
+    const RX = /بطاقة|ورقة تذكارية|بلوك/,
+      by = {},
+      ok = (a, b) => a.ord - b.ord || a.k - b.k,
+      num = (v) => {
+        const m = String(v || "")
+          .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+          .match(/\d+(?:\.\d+)?/);
+        return m ? +m[0] * (/لير/.test(v) ? 100 : 1) : null;
+      };
+    M.stamps.forEach((s) => {
+      if (s.hidden) return;
+      const o = (by[s.g] = by[s.g] || { u: [], x: [] });
+      if (
+        s.custom &&
+        !((M.xinfo || {})[s.eid] || {}).cn &&
+        (RX.test(s.v) || (s.f || []).some((t) => RX.test(t)))
+      )
+        o.u.push(s);
+      else if (s.custom && !((M.xinfo || {})[s.eid] || {}).cn) (o.v = o.v || []).push(s);
+      else if (/^cx-/.test(s.id) && s.ci && s.ci.sh) o.x.push(s);
+    });
+    const take = (u, x) => {
+      x.hidden = true;
+      x.cat = -1;
+      x.n = "";
+      x.mergedInto = u.id;
+      if (!u.cn || !Object.keys(u.cn).length) {
+        u.cn = x.cn;
+        u.cn0 = x.cn;
+        u.n +=
+          " " +
+          norm(
+            Object.entries(x.cn || {})
+              .map(([k, v]) => k + " " + v + " " + k + v)
+              .join(" "),
+          );
+      }
+      if (!u.ci) u.ci = x.ci;
+    };
+    Object.values(by).forEach((o) => {
+      if (!o.x.length) return;
+      o.x.sort(ok);
+      (o.v || []).forEach((u) => {
+        const n = num(u.v);
+        const i = n == null ? -1 : o.x.findIndex((x) => num(x.v) === n);
+        if (i >= 0) take(u, o.x.splice(i, 1)[0]);
+      });
+      o.u.sort(ok).forEach((u) => {
+        if (!o.x.length) return;
+        const n = num(u.v);
+        let i = n == null ? -1 : o.x.findIndex((x) => num(x.v) === n);
+        if (i < 0) i = 0;
+        take(u, o.x.splice(i, 1)[0]);
+      });
+    });
+  }
   M.catBy = {};
   M.cats.forEach((c) => {
     M.catBy[c.i] = c;
@@ -2425,7 +2482,6 @@ function showCat(ci, yi) {
       }
       return a.map((x) => `<button data-h="c${x.i}">${esc(x.n)}</button><span>/</span>`).join("");
     })()}<span>${esc(c.n)}</span></div>
-    ${cnav}
     <div class="phead"><div><h1${tx(c.tk + ":n")}>${esc(c.n)}</h1><p${tx(c.tk + ":d")}>${esc(c.d) || (editing ? "＋ وصف" : "")}</p>${editing ? '<div class="catmenu"><button id="cedit">تعديل اسم القسم أو حذفه</button><button id="gnew">＋ مجموعة جديدة</button></div>' : ""}</div>
       <div class="facts"><div><b class="num">${c.cnt}</b>طابع</div><div><b class="num">${ngroups}</b>مجموعة</div><div><b class="num">${ys.length}</b>سنة</div></div></div>
     ${c.kids.length || editing ? `<section class="sec kidsec" style="padding-top:6px">${c.kids.length ? '<div class="sec-h"><div><h2>البطاقات الداخلية</h2></div></div>' : ""}${editing && c.kids.length ? '<p class="droproot">اسحب بطاقة إلى هنا لإخراجها وجعلها بطاقة رئيسية في الكتالوج</p>' : ""}<div class="cards">${c.kids.map(catCard).join("")}${editing ? '<button class="card addcat" id="addkid"><span class="plus">＋</span>إضافة بطاقة داخلية</button>' : ""}</div></section>` : ""}
@@ -2439,7 +2495,7 @@ function showCat(ci, yi) {
           <div class="pager">${prevBtn}${nextBtn}</div></div>
         <div id="body"></div>
         ${all ? "" : `<div class="pager bottom">${prevBtn}${nextBtn}</div>`}
-      </section></div></div>`;
+      </section></div>${cnav}</div>`;
   $("#app")
     .querySelectorAll("[data-h]")
     .forEach(
