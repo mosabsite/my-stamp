@@ -1279,6 +1279,10 @@ footer .wrap {
   background: var(--gold);
   color: #1b1407;
 }
+.selbar .del {
+  background: #c0392b;
+  color: #fff;
+}
 .selbar .clr {
   background: transparent;
   color: var(--bg);

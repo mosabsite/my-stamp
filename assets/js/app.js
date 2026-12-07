@@ -1678,7 +1678,7 @@ function updSelBar() {
   if (m) parts.push(m === 1 ? "طابع واحد" : `<span class="num">${m}</span> ${m <= 10 ? "طوابع" : "طابعاً"}`);
   if (n)
     parts.push(n === 1 ? "مجموعة واحدة" : `<span class="num">${n}</span> ${n <= 10 ? "مجموعات" : "مجموعة"}`);
-  bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${cn ? '<button class="go" id="sb-cd">نقل البطاقات…</button><button class="go" id="sb-cw">جمعها في بطاقة جديدة…</button>' : ""}${m ? '<button class="go" id="sb-st">نقل الطوابع…</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
+  bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${cn ? '<button class="go" id="sb-cd">نقل البطاقات…</button><button class="go" id="sb-cw">جمعها في بطاقة جديدة…</button>' : ""}${m ? '<button class="go" id="sb-st">نقل الطوابع…</button><button class="del" id="sb-del">حذف الطوابع</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
   if (n)
     $("#sb-go").onclick = () =>
       (window.moveGroupsPick || openGroupMove)([...selG].map((id) => M.gIndex[id]).filter((x) => x != null));
@@ -1688,6 +1688,57 @@ function updSelBar() {
   }
   if (m)
     $("#sb-st").onclick = () => (window.moveStampsPick || openMove)(M.stamps.filter((s) => selS.has(s.id)));
+  const _hid = async (id, on) => {
+    if (on) ED.hide[id] = Date.now();
+    else delete ED.hide[id];
+    await saveDoc("hide", safeId(id), on ? { id, at: ED.hide[id] } : null);
+  };
+  if (m)
+    $("#sb-del").onclick = async () => {
+      const L = M.stamps.filter((s) => selS.has(s.id)),
+        cu = L.filter((s) => s.custom).length;
+      if (
+        !window.confirm(
+          `حذف ${L.length === 1 ? "الطابع المحدد" : L.length + " طوابع محددة"}؟` +
+            (cu ? `\nمنها ${cu} مضاف من المحرر وهذا يُحذف نهائياً.` : ""),
+        )
+      )
+        return;
+      const hid = [];
+      try {
+        for (const s of L) {
+          if (s.custom) {
+            delete ED.stamps[s.eid];
+            await saveDoc("stamps", s.eid, null);
+          } else {
+            await _hid(s.id, true);
+            hid.push(s.id);
+          }
+        }
+      } catch (e) {
+        toast("تعذّر حذف بعض الطوابع، حاول مرة أخرى");
+      }
+      selS.clear();
+      applyEdits();
+      updSelBar();
+      (() => {
+        const y = scrollY;
+        route();
+        scrollTo(0, y);
+      })();
+      const msg = L.length === 1 ? "حُذف الطابع" : "حُذفت " + L.length + " طوابع";
+      if (hid.length && window.toastUndo)
+        window.toastUndo(msg, async () => {
+          for (const id of hid) await _hid(id, false);
+          applyEdits();
+          (() => {
+            const y = scrollY;
+            route();
+            scrollTo(0, y);
+          })();
+        });
+      else toast(msg);
+    };
   $("#sb-clr").onclick = () => {
     if (window.setSelMode) return setSelMode(false);
     selG.clear();
