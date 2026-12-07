@@ -450,6 +450,44 @@ body.home .tsearch {
 }
 
 /* category page */
+.cnav {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+.cnav .cnb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 48%;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--brand);
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.cnav .cnb .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cnav .cnb:hover:not(:disabled) {
+  border-color: var(--brand);
+}
+.cnav .cnb:disabled {
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: default;
+}
+.cnav .cnb:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
 .crumbs {
   display: flex;
   gap: 8px;

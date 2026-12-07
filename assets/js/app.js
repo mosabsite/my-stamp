@@ -2402,6 +2402,19 @@ function showCat(ci, yi) {
   const ngroups = new Set(inCat.map((s) => s.g)).size;
   const prevBtn = `<button class="pbtn" data-h="${y > 0 ? href(y - 1) : ""}" ${all || y <= 0 ? "disabled" : ""}>→ ${y > 0 && !all ? yl(ys[y - 1]) : "السابقة"}</button>`;
   const nextBtn = `<button class="pbtn" data-h="${y < ys.length - 1 ? href(y + 1) : ""}" ${all || y >= ys.length - 1 ? "disabled" : ""}>${y < ys.length - 1 && !all ? yl(ys[y + 1]) : "التالية"} ←</button>`;
+  const sib = (() => {
+    if (c.parent != null && M.catBy[c.parent]) return M.catBy[c.parent].kids;
+    const bc = M.bookBy[c.b].cats.filter((x) => x.parent == null),
+      ps = [...new Set(bc.map((x) => x.p || ""))];
+    return ps.flatMap((p) => bc.filter((x) => (x.p || "") === p));
+  })();
+  const si = sib.indexOf(c),
+    pc = si > 0 ? sib[si - 1] : null,
+    nc = si >= 0 && si < sib.length - 1 ? sib[si + 1] : null;
+  const cnav =
+    sib.length > 1
+      ? `<nav class="cnav" aria-label="التنقل بين البطاقات"><button class="cnb" ${pc ? `data-h="c${pc.i}" title="${esc(pc.n)}"` : "disabled"}><span aria-hidden="true">→</span><span class="t">${pc ? esc(pc.n) : "السابقة"}</span></button><button class="cnb" ${nc ? `data-h="c${nc.i}" title="${esc(nc.n)}"` : "disabled"}><span class="t">${nc ? esc(nc.n) : "التالية"}</span><span aria-hidden="true">←</span></button></nav>`
+      : "";
   $("#app").innerHTML = `<div class="wrap">
     <div class="crumbs"><button data-h="">الرئيسية</button><span>/</span>${kindBooks(kindOf(M.bookBy[c.b])).length > 1 ? `<button data-h="k-${kindOf(M.bookBy[c.b])}">${esc(KIND[kindOf(M.bookBy[c.b])].n)}</button><span>/</span>` : ""}<button data-h="b${c.b}">${esc(M.bookBy[c.b].n)}</button><span>/</span>${(() => {
       const a = [];
@@ -2412,6 +2425,7 @@ function showCat(ci, yi) {
       }
       return a.map((x) => `<button data-h="c${x.i}">${esc(x.n)}</button><span>/</span>`).join("");
     })()}<span>${esc(c.n)}</span></div>
+    ${cnav}
     <div class="phead"><div><h1${tx(c.tk + ":n")}>${esc(c.n)}</h1><p${tx(c.tk + ":d")}>${esc(c.d) || (editing ? "＋ وصف" : "")}</p>${editing ? '<div class="catmenu"><button id="cedit">تعديل اسم القسم أو حذفه</button><button id="gnew">＋ مجموعة جديدة</button></div>' : ""}</div>
       <div class="facts"><div><b class="num">${c.cnt}</b>طابع</div><div><b class="num">${ngroups}</b>مجموعة</div><div><b class="num">${ys.length}</b>سنة</div></div></div>
     ${c.kids.length || editing ? `<section class="sec kidsec" style="padding-top:6px">${c.kids.length ? '<div class="sec-h"><div><h2>البطاقات الداخلية</h2></div></div>' : ""}${editing && c.kids.length ? '<p class="droproot">اسحب بطاقة إلى هنا لإخراجها وجعلها بطاقة رئيسية في الكتالوج</p>' : ""}<div class="cards">${c.kids.map(catCard).join("")}${editing ? '<button class="card addcat" id="addkid"><span class="plus">＋</span>إضافة بطاقة داخلية</button>' : ""}</div></section>` : ""}
