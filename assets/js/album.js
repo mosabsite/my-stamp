@@ -2800,3 +2800,99 @@
       setSelMode(false);
   }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 })();
+
+/* دمج طابعين مكررين في طابع واحد */
+window.mergeStampsPick = function (a, b) {
+  const CN = [
+    ["Scott", "سكوت"],
+    ["Michel", "ميشيل"],
+    ["Yvert", "إيفير"],
+    ["SG", "غيبونز"],
+    ["Maury", "موري"],
+  ];
+  const has = (s) => !!(s.img || Number.isInteger(s.i));
+  let keep = has(a) || !has(b) ? a : b;
+  const card = (s) => {
+    const p = picFor(s);
+    const n = CN.filter(([k]) => (s.cn || {})[k])
+      .map(([k, l]) => `<span>${l} ${esc(s.cn[k])}</span>`)
+      .join("");
+    return `<label class="mg-c"><input type="radio" name="mg-k" value="${esc(s.id)}" ${s === keep ? "checked" : ""}>
+      <span class="mg-pv">${p ? `<img src="${p}" alt="">` : "<span>لا توجد صورة</span>"}</span>
+      <b>${esc(s.v || "بدون قيمة")}</b><span class="mg-n">${n || "<small>بلا أرقام كتالوج</small>"}</span></label>`;
+  };
+  const d = document.createElement("div");
+  d.className = "dlg";
+  d.innerHTML = `<div class="box mg" role="dialog" aria-modal="true"><h3>دمج طابعين</h3>
+    <p class="mg-h">اختر الطابع الذي يبقى. يأخذ أرقام الكتالوجات والمعلومات الناقصة من الطابع الآخر، ثم يُحذف الآخر.</p>
+    <div class="mg-g">${card(a)}${card(b)}</div>
+    <label class="mg-x"><input type="checkbox" id="mg-xi" checked> إذا كان للطابعين صورتان، أضف صورة المحذوف كصورة إضافية</label>
+    <p class="msg" id="mg-msg"></p>
+    <div class="row"><button class="btn" id="mg-no">إلغاء</button><button class="btn pri" id="mg-ok">دمج</button></div></div>`;
+  document.body.appendChild(d);
+  const close = () => d.remove();
+  d.querySelector("#mg-no").onclick = close;
+  d.onclick = (e) => {
+    if (e.target === d) close();
+  };
+  d.querySelector("#mg-ok").onclick = async () => {
+    const kid = d.querySelector('input[name="mg-k"]:checked').value,
+      K = kid === a.id ? a : b,
+      D = K === a ? b : a;
+    const btn = d.querySelector("#mg-ok");
+    btn.disabled = true;
+    d.querySelector("#mg-msg").textContent = "جارٍ الدمج…";
+    try {
+      // أرقام الكتالوجات: الباقي يربح، والناقص يُؤخذ من الآخر
+      const base = K.cn0 || {},
+        now = Object.assign({}, D.cn || {}, K.cn || {}),
+        diff = {};
+      new Set([...Object.keys(base), ...Object.keys(now)]).forEach((k) => {
+        if ((base[k] || "") !== (now[k] || "")) diff[k] = now[k] || "";
+      });
+      ED.cnx = ED.cnx || {};
+      if (Object.keys(diff).length) {
+        ED.cnx[K.id] = diff;
+        await saveDoc("cnx", safeId(K.id), { sid: K.id, cn: diff });
+      }
+      // معلومات الإصدار الناقصة
+      const ci = {};
+      Object.entries(D.ci || {}).forEach(([k, v]) => {
+        if (!(K.ci || {})[k]) ci[k] = v;
+      });
+      if (Object.keys(ci).length) {
+        ED.cix = ED.cix || {};
+        ED.cix[K.id] = Object.assign({}, ED.cix[K.id] || {}, ci);
+        await saveDoc("cix", safeId(K.id), { sid: K.id, ci: ED.cix[K.id] });
+      }
+      // الصور
+      const dp = has(D) ? picFor(D) : null;
+      if (dp && !has(K)) {
+        ED.imgs[K.id] = dp;
+        await saveDoc("imgs", safeId(K.id), { sid: K.id, img: dp });
+      } else if (dp && d.querySelector("#mg-xi").checked) {
+        ED.ximgs = ED.ximgs || {};
+        const L = (ED.ximgs[K.id] || []).concat([dp], ED.ximgs[D.id] || []);
+        ED.ximgs[K.id] = L;
+        await saveDoc("ximgs", safeId(K.id), { sid: K.id, imgs: L });
+      }
+      // حذف المكرر
+      if (D.custom) {
+        delete ED.stamps[D.eid];
+        await saveDoc("stamps", D.eid, null);
+      } else {
+        ED.hide[D.id] = Date.now();
+        await saveDoc("hide", safeId(D.id), { id: D.id, at: ED.hide[D.id] });
+      }
+      selS.clear();
+      applyEdits();
+      close();
+      updSelBar();
+      keepY(route);
+      toast("تم دمج الطابعين");
+    } catch (e) {
+      btn.disabled = false;
+      d.querySelector("#mg-msg").textContent = "تعذّر الدمج، حاول مرة أخرى.";
+    }
+  };
+};

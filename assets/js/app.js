@@ -177,6 +177,7 @@ function applyEdits() {
   ED.imgs = ED.imgs || {};
   ED.ximgs = ED.ximgs || {};
   ED.cnx = ED.cnx || {};
+  ED.cix = ED.cix || {};
   ED.order = ED.order || {};
   ED.texts = ED.texts || {};
   ED.kinds = ED.kinds || {};
@@ -299,6 +300,11 @@ function applyEdits() {
         });
         s.cn = Object.keys(o).length ? o : undefined;
       } else s.cn = s.cn0 || undefined;
+    }
+    if (s.ci0 === undefined) s.ci0 = s.ci || null;
+    {
+      const cx = ED.cix && ED.cix[s.id];
+      s.ci = cx ? Object.assign({}, s.ci0 || {}, cx) : s.ci0 || undefined;
     }
     if (s.v0 === undefined) {
       s.v0 = s.v;
@@ -704,6 +710,7 @@ async function initEditing() {
         imgs: {},
         ximgs: {},
         cnx: {},
+        cix: {},
         order: {},
         texts: {},
         kinds: {},
@@ -721,6 +728,12 @@ async function initEditing() {
         (await dbh.collection("gparent").get()).docs.forEach((d) => {
           const x = d.data();
           if (x && x.gid) E.gparent[x.gid] = x.to;
+        });
+      } catch (e) {}
+      try {
+        (await dbh.collection("cix").get()).docs.forEach((d) => {
+          const x = d.data();
+          if (x && x.sid) E.cix[x.sid] = x.ci;
         });
       } catch (e) {}
       try {
@@ -1678,7 +1691,7 @@ function updSelBar() {
   if (m) parts.push(m === 1 ? "طابع واحد" : `<span class="num">${m}</span> ${m <= 10 ? "طوابع" : "طابعاً"}`);
   if (n)
     parts.push(n === 1 ? "مجموعة واحدة" : `<span class="num">${n}</span> ${n <= 10 ? "مجموعات" : "مجموعة"}`);
-  bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${cn ? '<button class="go" id="sb-cd">نقل البطاقات…</button><button class="go" id="sb-cw">جمعها في بطاقة جديدة…</button>' : ""}${m ? '<button class="go" id="sb-st">نقل الطوابع…</button><button class="del" id="sb-del">حذف الطوابع</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
+  bar.innerHTML = `<span>تم تحديد ${parts.join(" و")}</span>${cn ? '<button class="go" id="sb-cd">نقل البطاقات…</button><button class="go" id="sb-cw">جمعها في بطاقة جديدة…</button>' : ""}${m ? '<button class="go" id="sb-st">نقل الطوابع…</button><button class="del" id="sb-del">حذف الطوابع</button>' : ""}${m === 2 && window.mergeStampsPick ? '<button class="go" id="sb-mg">دمج الطابعين</button>' : ""}${n ? '<button class="go" id="sb-go">نقل المجموعات…</button>' : ""}<button class="clr" id="sb-clr">إلغاء التحديد</button>`;
   if (n)
     $("#sb-go").onclick = () =>
       (window.moveGroupsPick || openGroupMove)([...selG].map((id) => M.gIndex[id]).filter((x) => x != null));
@@ -1693,6 +1706,11 @@ function updSelBar() {
     else delete ED.hide[id];
     await saveDoc("hide", safeId(id), on ? { id, at: ED.hide[id] } : null);
   };
+  if (m === 2 && $("#sb-mg"))
+    $("#sb-mg").onclick = () => {
+      const L = M.stamps.filter((s) => selS.has(s.id));
+      if (L.length === 2) window.mergeStampsPick(L[0], L[1]);
+    };
   if (m)
     $("#sb-del").onclick = async () => {
       const L = M.stamps.filter((s) => selS.has(s.id)),
