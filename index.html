@@ -8,15 +8,16 @@
       name="description"
       content="كتالوج مصوّر للطوابع السورية البريدية والمالية وليبلات معرض دمشق الدولي وطوابع سندريلا، مع خدمة «ألبومي» للمشتركين."
     />
-    <meta name="theme-color" content="#0b3a33" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" href="assets/img/icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&family=El+Messiri:wght@500;600;700&display=swap"
     />
-    <link rel="stylesheet" href="assets/css/main.css?v=055a6bdf" />
-    <link rel="stylesheet" href="assets/css/album.css?v=8efcb81b" />
+    <link rel="stylesheet" href="assets/css/main.css?v=4aec012c" />
+    <link rel="stylesheet" href="assets/css/album.css?v=6220efd4" />
     <!-- تطبيق الوضع الداكن قبل الرسم لتجنّب الوميض -->
     <script>
       try {
@@ -29,8 +30,13 @@
     <header class="top" id="top">
       <div class="wrap">
         <a class="brand" href="#" id="home-link"
-          ><span class="logo"><b>ط</b></span
-          ><span
+          ><img
+            class="brandlogo"
+            src="assets/img/logo-sm.webp"
+            width="300"
+            height="205"
+            alt="الطوابع السورية"
+          /><span class="brandtx"
             ><span class="nm" data-tx="site:n">الطوابع السورية</span
             ><span class="sb" data-tx="site:s">كتالوج مصوّر من عام 1918 حتى اليوم</span></span
           ></a
@@ -38,6 +44,7 @@
         <nav class="nav" aria-label="التنقل">
           <button data-go="" id="nav-home">الرئيسية</button>
           <button data-go="sections">الكتالوجات</button>
+          <button data-go="market">السوق</button>
           <button data-go="info">عن الكتالوج</button>
         </nav>
         <label class="tsearch"
@@ -47,6 +54,18 @@
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
           </svg>
+          <button
+            type="button"
+            class="camb"
+            data-imgs
+            aria-label="ابحث بصورة الطابع"
+            title="ابحث بصورة الطابع"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+              <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
+              <circle cx="12" cy="13.5" r="3.5" />
+            </svg>
+          </button>
         </label>
         <button class="themebtn" id="themebtn" type="button" aria-label="الوضع الداكن" title="الوضع الداكن">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -75,6 +94,39 @@
         ><button id="eexport">تصدير التعديلات</button><button id="eoff">إنهاء التحرير</button>
       </div>
     </div>
+    <nav class="mbar" aria-label="التنقل السريع">
+      <button data-mb="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></svg
+        >الرئيسية
+      </button>
+      <button data-mb="cats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="3" width="7" height="7" rx="1.5" />
+          <rect x="14" y="3" width="7" height="7" rx="1.5" />
+          <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          <rect x="14" y="14" width="7" height="7" rx="1.5" /></svg
+        >الكتالوجات
+      </button>
+      <button data-mb="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" /></svg
+        >بحث
+      </button>
+      <button data-mb="market">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 9h16l-1.5 11h-13z" />
+          <path d="M8 9V7a4 4 0 0 1 8 0v2" /></svg
+        >السوق
+      </button>
+      <button data-mb="album">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z" />
+          <path d="M8 7h6M8 11h6" /></svg
+        >ألبومي
+      </button>
+    </nav>
     <main id="app"><p class="empty">جارٍ تحميل الكتالوج…</p></main>
     <footer>
       <div class="wrap"><span>كتالوج الطوابع السورية</span><span>جميع الحقوق محفوظة</span></div>
@@ -85,6 +137,22 @@
         <div class="lb-bar">
           <button class="ic" id="lb-close" aria-label="إغلاق">✕</button>
           <span class="cnt" id="lb-cnt"></span><span class="sp"></span>
+          <button class="ic" id="lb-play" aria-label="عرض شرائح" title="عرض شرائح">▶</button>
+          <button class="ic lbtxt" id="lb-cmp" aria-label="مقارنة مع طابع آخر" title="مقارنة مع طابع آخر">
+            قارن
+          </button>
+          <button
+            class="ic lbtxt"
+            id="lb-lens"
+            aria-label="عدسة التكبير"
+            title="عدسة التكبير"
+            aria-pressed="false"
+          >
+            عدسة
+          </button>
+          <button class="ic lbtxt" id="lb-link" aria-label="نسخ رابط الطابع" title="نسخ رابط الطابع">
+            رابط
+          </button>
           <button class="ic" id="lb-out" aria-label="تصغير">−</button>
           <button class="ic" id="lb-fit" aria-label="الحجم الأصلي">⤢</button>
           <button class="ic" id="lb-in" aria-label="تكبير">+</button>
@@ -113,8 +181,8 @@
       "
     ></script>
     <!-- الكتالوج -->
-    <script src="assets/js/app.js?v=be9e3c04"></script>
+    <script src="assets/js/app.js?v=8ef1671a"></script>
     <!-- خدمة ألبومي والحسابات ولوحة المدير -->
-    <script src="assets/js/album.js?v=79216386"></script>
+    <script src="assets/js/album.js?v=a4dddcd6"></script>
   </body>
 </html>

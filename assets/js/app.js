@@ -2055,8 +2055,56 @@ function go(h) {
 }
 
 let view = null;
+function mbarSync() {
+  const h = location.hash.slice(1);
+  document
+    .querySelectorAll(".mbar [data-mb]")
+    .forEach((b) =>
+      b.setAttribute(
+        "aria-current",
+        String(
+          b.dataset.mb === "home"
+            ? !h
+            : b.dataset.mb === "cats"
+              ? h === "sections" || /^[bkc]/.test(h)
+              : b.dataset.mb === "album"
+                ? h === "album"
+                : b.dataset.mb === "market"
+                  ? h === "market"
+                  : h === "search",
+        ),
+      ),
+    );
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".mbar [data-mb]");
+  if (!b) return;
+  const k = b.dataset.mb;
+  if (k === "home") go("");
+  else if (k === "cats") {
+    go("sections");
+  } else if (k === "album") {
+    const a = $("#albbtn");
+    a && a.click();
+  } else if (k === "market") {
+    go("market");
+  } else {
+    scrollTo({ top: 0 });
+    const q = $("#q");
+    if (q && getComputedStyle(q.closest(".tsearch")).display !== "none" && q.offsetParent) {
+      q.focus();
+    } else {
+      const h = $("#hq");
+      if (h) h.focus();
+      else if (q) q.focus();
+    }
+  }
+});
 function route() {
   const r = route0();
+  try {
+    mbarSync();
+  } catch (e) {}
   try {
     window.albAfter && albAfter();
   } catch (e) {
@@ -2098,15 +2146,17 @@ function route0() {
     .forEach((b) =>
       b.setAttribute(
         "aria-current",
-        String(b.dataset.go === (h === "sections" || h === "info" ? h : h ? "x" : "")),
+        String(b.dataset.go === (h === "sections" || h === "info" || h === "market" ? h : h ? "x" : "")),
       ),
     );
   if ((m = h.match(/^b(\d+)$/))) return showBook(+m[1]);
   if ((m = h.match(/^k-(\w+)$/))) return showKind(m[1]);
   if (h === "search" && q) return showSearch(q);
   if (h === "album" && window.showAlbum) return showAlbum();
+  if (h === "market" && window.showMarket) return showMarket();
   if (h === "admin" && window.showAdminPg) return showAdminPg();
   if ((m = h.match(/^c(\d+)(?:-y(\d+|all))?$/))) return showCat(+m[1], m[2]);
+  if ((m = h.match(/^s-(.+)$/))) return openStampById(m[1]);
   showHome(h);
 }
 
@@ -2119,8 +2169,8 @@ function bookCard(b, k, nk) {
 }
 function catCard(c) {
   return `<button class="card" data-c="${c.i}"${editing ? ' draggable="true"' : ""}>${editing ? `<span class="cbar"><span class="cmenu" data-cmenu="${c.i}" role="button" title="خيارات البطاقة">⋯ خيارات</span><span class="cord" data-cord="-1" role="button" title="تقديم البطاقة" aria-label="تقديم البطاقة">→</span><span class="cord" data-cord="1" role="button" title="تأخير البطاقة" aria-label="تأخير البطاقة">←</span></span>` : ""}${c.no ? `<span class="secno num">${c.no}</span>` : ""}<span class="im" ${!c.cover && c.coverK != null ? `data-ck="${c.coverK}"` : ""}>${c.cover ? `<img src="${c.cover}" alt="" loading="lazy">` : c.coverK == null ? '<span class="nocov">لا توجد صور بعد</span>' : ""}</span>
-    <span class="bd"><span class="t"${tx(c.tk + ":n")}>${esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
-    <span class="mt"><span class="c num">${(c.tot ?? c.cnt).toLocaleString("en")} طابع${c.kids && c.kids.length ? ` · ${c.kids.length} ${c.kids.length > 2 && c.kids.length < 11 ? "بطاقات" : "بطاقة"}` : ""}</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
+    <span class="bd"><span class="t"${tx(c.tk + ":n")}>${!editing && /^إصدارات عام \d{4}$/.test(c.n) ? `<span class="yl">إصدارات عام</span><span class="yr num">${c.n.slice(-4)}</span>` : esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
+    ${cardProg(c)}<span class="mt"><span class="c num">${(c.tot ?? c.cnt).toLocaleString("en")} طابع${c.kids && c.kids.length ? ` · ${c.kids.length} ${c.kids.length > 2 && c.kids.length < 11 ? "بطاقات" : "بطاقة"}` : ""}</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
 }
 function fillCovers(root) {
   root.querySelectorAll("[data-ck]").forEach((el) => {
@@ -2353,6 +2403,702 @@ function showKind(k) {
   fillCovers($("#app"));
   scrollTo(0, 0);
 }
+
+const MOSAIC = `<svg class="mosaic" aria-hidden="true" width="100%" height="100%"><defs><pattern id="mz" width="84" height="84" patternUnits="userSpaceOnUse"><g fill="none" stroke-width="1.3"><rect x="21" y="21" width="42" height="42" stroke="var(--gold)"/><rect x="21" y="21" width="42" height="42" transform="rotate(45 42 42)" stroke="var(--gold)"/><circle cx="42" cy="42" r="9" stroke="var(--brand)"/><path d="M0 0L21 21M84 0L63 21M0 84L21 63M84 84L63 63" stroke="var(--brand)"/></g></pattern><radialGradient id="mzf" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".55" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="1"/></radialGradient><mask id="mzm"><rect width="100%" height="100%" fill="url(#mzf)"/></mask></defs><rect width="100%" height="100%" fill="url(#mz)" mask="url(#mzm)"/></svg>`;
+
+/* ===== batch 2/3: views, table, year rail, slideshow, print, links ===== */
+const VM = (() => {
+  try {
+    return Object.assign({ mode: "cards", size: "m" }, JSON.parse(localStorage.getItem("syr-view") || "{}"));
+  } catch (e) {
+    return { mode: "cards", size: "m" };
+  }
+})();
+function vmSave() {
+  try {
+    localStorage.setItem("syr-view", JSON.stringify(VM));
+  } catch (e) {}
+}
+function visList() {
+  const b = $("#body");
+  return (b && b.__list) || [];
+}
+const CNL = [
+  ["Scott", "سكوت"],
+  ["Michel", "ميشيل"],
+  ["Yvert", "إيفير"],
+  ["SG", "غيبونز"],
+];
+function renderTable(el, list, yearSep) {
+  const st = (s) => (window.albStOf ? albStOf(s) : "");
+  let last = null;
+  const rows = [];
+  list.forEach((s) => {
+    if (yearSep && s.ly !== last) {
+      last = s.ly;
+      rows.push(
+        `<tr class="ysep" data-yk="${esc(String(s.ly))}"><th colspan="${4 + CNL.length}">${yl(s.ly)}</th></tr>`,
+      );
+    }
+    const hp = Number.isInteger(s.i) || !!s.img,
+      d = (s.ci && s.ci.d) || "",
+      h = st(s) === "have";
+    rows.push(
+      `<tr data-k="${s.k}" tabindex="0"><td class="tph" data-k="${s.k}">${s.img ? `<span class="ph"><img src="${s.img}" alt=""></span>` : `<span class="ph ${hp ? "load" : "none"}" data-p="${hp ? s.t : ""}"></span>`}</td><td class="tv"><b>${esc(s.v) || "—"}</b>${h ? '<span class="thave">عندي</span>' : ""}</td><td class="tg">${esc(M.groups[s.g].t)}</td><td class="num"><bdi dir="ltr">${esc(d || String(s.ly || ""))}</bdi></td>${CNL.map(([k]) => `<td class="num"><bdi dir="ltr">${esc((s.cn || {})[k] || "")}</bdi></td>`).join("")}</tr>`,
+    );
+  });
+  el.innerHTML = `<div class="tblwrap"><table class="stbl"><thead><tr><th>الصورة</th><th>الفئة</th><th>المجموعة</th><th>التاريخ</th>${CNL.map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  el.querySelectorAll("tbody tr[data-k]").forEach((r) => {
+    const o = () => openLB(+r.dataset.k, list);
+    r.onclick = o;
+    r.onkeydown = (e) => {
+      if (e.key === "Enter") o();
+    };
+  });
+  watchThumbs(el);
+  window.mkDeco && mkDeco(el);
+}
+function yRail(el, list, yearSep) {
+  document.getElementById("yrail")?.remove();
+  const ys = [...new Set(list.map((s) => s.ly))];
+  if (!yearSep || ys.length < 3) return;
+  const n = document.createElement("nav");
+  n.id = "yrail";
+  n.className = "yrail";
+  n.setAttribute("aria-label", "القفز إلى سنة");
+  n.innerHTML = `<div class="yr-in">${ys.map((y) => `<button data-yj="${esc(String(y))}">${yl(y)}</button>`).join("")}</div>`;
+  el.parentNode.insertBefore(n, el);
+  n.onclick = (e) => {
+    const b = e.target.closest("[data-yj]");
+    if (!b) return;
+    const t = [...el.querySelectorAll("[data-yk]")].find((x) => x.dataset.yk === b.dataset.yj);
+    if (t) {
+      const off = $("#top").offsetHeight + n.offsetHeight + 8;
+      scrollTo({ top: t.getBoundingClientRect().top + scrollY - off, behavior: "smooth" });
+    }
+  };
+  if (window._yrObs) _yrObs.disconnect();
+  window._yrObs = new IntersectionObserver(
+    (es) => {
+      es.forEach((e) => {
+        if (e.isIntersecting) {
+          const k = e.target.dataset.yk;
+          n.querySelectorAll("[data-yj]").forEach((b) => {
+            const on = b.dataset.yj === k;
+            b.classList.toggle("on", on);
+            if (on) b.scrollIntoView({ inline: "center", block: "nearest" });
+          });
+        }
+      });
+    },
+    { rootMargin: "-20% 0px -70% 0px" },
+  );
+  setTimeout(() => el.querySelectorAll("[data-yk]").forEach((x) => _yrObs.observe(x)), 0);
+}
+let lbT = null;
+function lbPlay(on) {
+  clearInterval(lbT);
+  lbT = null;
+  const b = $("#lb-play");
+  if (on) {
+    lbT = setInterval(() => {
+      if ($("#lb").hidden) {
+        lbPlay(false);
+        return;
+      }
+      if (lbI >= lbList.length - 1) {
+        lbPlay(false);
+        return;
+      }
+      step(1);
+    }, 3500);
+  }
+  if (b) {
+    b.textContent = on ? "❚❚" : "▶";
+    b.setAttribute("aria-label", on ? "إيقاف العرض" : "عرض شرائح");
+    b.title = b.getAttribute("aria-label");
+  }
+}
+function printMissing(c, list) {
+  const st = (s) => (window.albStOf ? albStOf(s) : "");
+  const L = list.filter((s) => st(s) !== "have");
+  let last = null;
+  const rows = L.map((s) => {
+    let h = "";
+    if (s.ly !== last) {
+      last = s.ly;
+      h = `<tr class="py"><th colspan="7">${yl(s.ly)}</th></tr>`;
+    }
+    return (
+      h +
+      `<tr><td class="cb"></td><td>${esc(s.v) || "—"}</td><td>${esc(M.groups[s.g].t)}</td>${CNL.map(([k]) => `<td dir="ltr">${esc((s.cn || {})[k] || "")}</td>`).join("")}</tr>`
+    );
+  }).join("");
+  let pa = document.getElementById("printarea");
+  if (!pa) {
+    pa = document.createElement("div");
+    pa.id = "printarea";
+    document.body.appendChild(pa);
+  }
+  pa.innerHTML = `<h1>الطوابع الناقصة: ${esc(c.n)}</h1><p>${L.length} طابع من أصل ${list.length} · طُبعت من موقع الطوابع السورية في ${new Date().toLocaleDateString("ar-SY")}</p><table><thead><tr><th>✓</th><th>الفئة</th><th>المجموعة</th>${CNL.map(([, n]) => `<th>${n}</th>`).join("")}</tr></thead><tbody>${rows || '<tr><td colspan="7">لا توجد طوابع ناقصة هنا.</td></tr>'}</tbody></table>`;
+  document.body.classList.add("printing");
+  const done = () => {
+    document.body.classList.remove("printing");
+    removeEventListener("afterprint", done);
+  };
+  addEventListener("afterprint", done);
+  setTimeout(() => {
+    window.print();
+    setTimeout(done, 1500);
+  }, 60);
+}
+function stampLink(s) {
+  return location.href.split("#")[0] + "#s-" + encodeURIComponent(s.id);
+}
+function openStampById(id) {
+  const s = M.stamps.find((x) => x.id === id && !x.hidden);
+  if (!s || !M.catBy[s.cat]) return showHome();
+  showCat(s.cat);
+  const L = [...document.querySelectorAll("#body .st[data-k],#body tr[data-k]")]
+    .map((b) => M.stamps[+b.dataset.k])
+    .filter(Boolean);
+  const list = L.some((x) => x.k === s.k) ? L : [s];
+  setTimeout(() => openLB(s.k, list), 50);
+}
+
+/* ===== batch 5: filters, album pages, progress, lens, compare ===== */
+const VF = { q: "", img: false };
+function vfApply(list) {
+  const ws = norm(VF.q).split(/\s+/).filter(Boolean);
+  if (!ws.length && !VF.img) return list;
+  return list.filter((s) => {
+    if (VF.img && !(s.img || Number.isInteger(s.i))) return false;
+    if (!ws.length) return true;
+    const h =
+      (s.n || "") +
+      " " +
+      norm(s.v) +
+      " " +
+      norm(M.groups[s.g].t) +
+      " " +
+      Object.values(s.cn || {})
+        .join(" ")
+        .toLowerCase() +
+      " " +
+      norm(s.c || "");
+    return ws.every((w) => h.includes(w));
+  });
+}
+function haveCount(L) {
+  if (!window.albStOf) return 0;
+  let n = 0;
+  for (const s of L) if (albStOf(s) === "have") n++;
+  return n;
+}
+function progHTML(L) {
+  const h = haveCount(L);
+  if (!h) return "";
+  const pc = Math.round((h / L.length) * 100);
+  return `<div class="prog" title="${h} من ${L.length}"><b class="num">${pc}%</b>مكمّل<i><u style="width:${Math.max(2, pc)}%"></u></i></div>`;
+}
+function cardProg(c) {
+  if (!window.albStOf) return "";
+  const ids = new Set([c.i]);
+  const add = (x) =>
+    (x.kids || []).forEach((k) => {
+      ids.add(k.i);
+      add(k);
+    });
+  add(c);
+  let t = 0,
+    h = 0;
+  for (const s of M.stamps) {
+    if (s.hidden || !ids.has(s.cat)) continue;
+    t++;
+    if (albStOf(s) === "have") h++;
+  }
+  if (!h || !t) return "";
+  const pc = Math.round((h / t) * 100);
+  return `<span class="cprog" title="عندك ${h} من ${t}"><i><u style="width:${Math.max(2, pc)}%"></u></i><b class="num">${pc}%</b></span>`;
+}
+function renderAlbumPages(el, list, yearSep) {
+  const st = (s) => (window.albStOf ? albStOf(s) : "");
+  const logged = !!window.albStOf && list.some((s) => st(s));
+  const by = new Map();
+  list.forEach((s) => {
+    if (!by.has(s.g)) by.set(s.g, []);
+    by.get(s.g).push(s);
+  });
+  let last = null;
+  const out = [];
+  for (const [g, L] of by) {
+    const y = L[0].ly;
+    if (yearSep && y !== last) {
+      last = y;
+      out.push(`<h2 class="yearsep" data-yk="${esc(String(y))}">${yl(y)}</h2>`);
+    }
+    const h = L.filter((s) => st(s) === "have").length;
+    out.push(
+      `<section class="apage"><header><h3>${esc(M.groups[g].t)}</h3><span class="num">${yl(M.groups[g].year || y)}${logged ? ` · ${h} من ${L.length}` : ""}</span></header><div class="mounts">${L.map(
+        (s) => {
+          const hv = st(s) === "have",
+            hp = Number.isInteger(s.i) || !!s.img,
+            cn = s.cn || {},
+            ref = cn.Scott
+              ? "سكوت " + cn.Scott
+              : cn.Michel
+                ? "ميشيل " + cn.Michel
+                : cn.Yvert
+                  ? "إيفير " + cn.Yvert
+                  : "";
+          return `<button class="mount${hv ? " have" : ""}${logged && !hv ? " gap" : ""}" data-k="${s.k}"><span class="mw" data-k="${s.k}">${s.img ? `<span class="ph"><img src="${s.img}" alt=""></span>` : `<span class="ph ${hp ? "load" : "none"}" data-p="${hp ? s.t : ""}"></span>`}</span><span class="ml"><b>${esc(s.v) || "—"}</b>${ref ? `<small dir="rtl">${esc(ref)}</small>` : ""}</span></button>`;
+        },
+      ).join("")}</div></section>`,
+    );
+  }
+  el.innerHTML = `<div class="apages">${out.join("")}</div>`;
+  el.querySelectorAll(".mount").forEach((b) => (b.onclick = () => openLB(+b.dataset.k, list)));
+  watchThumbs(el);
+  window.mkDeco && mkDeco(el);
+}
+function picAsync(s) {
+  if (s.img) return Promise.resolve(s.img);
+  if (!Number.isInteger(s.i)) return Promise.resolve("");
+  return loadPack("t" + s.t)
+    .then(() => loadPack("f" + s.i).catch(() => {}))
+    .then(() => picFor(s) || thumbFor(s) || "");
+}
+function openCompare() {
+  const L = lbList,
+    a0 = lbI,
+    b0 = lbI < L.length - 1 ? lbI + 1 : Math.max(0, lbI - 1);
+  let ov = document.getElementById("cmpov");
+  if (!ov) {
+    ov = document.createElement("div");
+    ov.id = "cmpov";
+    ov.className = "cmpov";
+    document.body.appendChild(ov);
+  }
+  const opts = (sel) =>
+    L.map(
+      (s, n) =>
+        `<option value="${n}" ${n === sel ? "selected" : ""}>${esc(s.v || "—")} · ${esc(M.groups[s.g].t).slice(0, 40)}</option>`,
+    ).join("");
+  ov.innerHTML = `<div class="cmp-box" role="dialog" aria-label="مقارنة طابعين"><div class="cmp-h"><h2>مقارنة طابعين</h2><button class="ic" id="cmp-x" aria-label="إغلاق">✕</button></div><div class="cmp-cols"><div class="cmp-c" data-side="a"><select aria-label="الطابع الأول">${opts(a0)}</select><div class="cmp-im"></div></div><div class="cmp-c" data-side="b"><select aria-label="الطابع الثاني">${opts(b0)}</select><div class="cmp-im"></div></div></div><div class="cmp-t"></div></div>`;
+  ov.hidden = false;
+  const rowsOf = (s) => {
+    const X = s.ci || {},
+      K = s.cn || {};
+    return [
+      ["الفئة", s.v],
+      ["المجموعة", M.groups[s.g].t],
+      ["تاريخ الإصدار", X.d || s.ly],
+      ["سكوت", K.Scott],
+      ["ميشيل", K.Michel],
+      ["إيفير", K.Yvert],
+      ["غيبونز", K.SG],
+      ["الأسنان", X.pf],
+      ["الطباعة", X.pt],
+      ["اللون", X.cl],
+      ["القياس", X.sz],
+      ["العلامة المائية", X.wm],
+      ["ملاحظات", (s.f || []).join("، ")],
+    ];
+  };
+  const draw = () => {
+    const sa = L[+ov.querySelector("[data-side=a] select").value],
+      sb2 = L[+ov.querySelector("[data-side=b] select").value];
+    [
+      ["a", sa],
+      ["b", sb2],
+    ].forEach(([k, s]) => {
+      const box = ov.querySelector(`[data-side=${k}] .cmp-im`);
+      box.innerHTML = '<span class="ld">…</span>';
+      picAsync(s).then((u) => {
+        box.innerHTML = u ? `<img src="${u}" alt="">` : '<span class="ld">لا تتوفر صورة</span>';
+      });
+    });
+    const ra = rowsOf(sa),
+      rb = rowsOf(sb2);
+    ov.querySelector(".cmp-t").innerHTML = `<table><tbody>${ra
+      .map(([n, v], i) => {
+        const w = rb[i][1];
+        if (!v && !w) return "";
+        const d = String(v || "") !== String(w || "");
+        return `<tr class="${d ? "diff" : ""}"><td>${esc(v || "—")}</td><th>${n}</th><td>${esc(w || "—")}</td></tr>`;
+      })
+      .join("")}</tbody></table><p class="cmp-n">الأسطر الملوّنة هي الفروقات بين الطابعين.</p>`;
+  };
+  ov.querySelectorAll("select").forEach((x) => (x.onchange = draw));
+  draw();
+  const close = () => {
+    ov.hidden = true;
+    document.removeEventListener("keydown", esc_, true);
+  };
+  const esc_ = (e) => {
+    if (e.key === "Escape") {
+      e.stopImmediatePropagation();
+      close();
+    }
+  };
+  document.addEventListener("keydown", esc_, true);
+  $("#cmp-x").onclick = close;
+  ov.onclick = (e) => {
+    if (e.target === ov) close();
+  };
+}
+
+/* ===== image search ===== */
+let IMGF = null,
+  imgfWait = null;
+window.__IMGFEAT = (d) => {
+  const raw = atob(d.f),
+    n = d.ids.length,
+    B = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) B[i] = raw.charCodeAt(i);
+  IMGF = { ids: d.ids, B, n };
+};
+function loadImgFeat() {
+  if (IMGF) return Promise.resolve(IMGF);
+  if (!imgfWait) imgfWait = loadScript(DD() + "imgfeat.js").then(() => IMGF);
+  return imgfWait;
+}
+function trimCanvas(cv) {
+  const W = cv.width,
+    H = cv.height,
+    d = cv.getContext("2d").getImageData(0, 0, W, H).data;
+  const rs = new Float32Array(H),
+    cs = new Float32Array(W);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] < 235) {
+        rs[y]++;
+        cs[x]++;
+      }
+    }
+  let y0 = 0,
+    y1 = H - 1,
+    x0 = 0,
+    x1 = W - 1;
+  while (y0 < H && rs[y0] / W <= 0.04) y0++;
+  while (y1 > y0 && rs[y1] / W <= 0.04) y1--;
+  while (x0 < W && cs[x0] / H <= 0.04) x0++;
+  while (x1 > x0 && cs[x1] / H <= 0.04) x1--;
+  if (y1 - y0 < 4 || x1 - x0 < 4) return [0, 0, W, H];
+  return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+}
+function featOf(src, box, rot) {
+  const [sx, sy, sw, sh] = box;
+  const mk = (w, h) => {
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const x = c.getContext("2d");
+    x.imageSmoothingQuality = "high";
+    return [c, x];
+  };
+  const rw = rot % 2 ? sh : sw,
+    rh = rot % 2 ? sw : sh;
+  const [c1, x1] = mk(
+    Math.max(9, Math.round((64 * rw) / Math.max(rw, rh))),
+    Math.max(8, Math.round((64 * rh) / Math.max(rw, rh))),
+  );
+  x1.translate(c1.width / 2, c1.height / 2);
+  x1.rotate((rot * Math.PI) / 2);
+  const dw = rot % 2 ? c1.height : c1.width,
+    dh = rot % 2 ? c1.width : c1.height;
+  x1.drawImage(src, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+  const [c2, x2] = mk(9, 8);
+  x2.drawImage(c1, 0, 0, 9, 8);
+  const g = x2.getImageData(0, 0, 9, 8).data;
+  const bits = [];
+  for (let y = 0; y < 8; y++)
+    for (let x = 0; x < 8; x++) {
+      const L = (i) => 0.299 * g[i] + 0.587 * g[i + 1] + 0.114 * g[i + 2];
+      bits.push(L((y * 9 + x + 1) * 4) > L((y * 9 + x) * 4) ? 1 : 0);
+    }
+  const [c3, x3] = mk(3, 3);
+  x3.drawImage(c1, 0, 0, 3, 3);
+  const c = x3.getImageData(0, 0, 3, 3).data;
+  const col = [];
+  for (let i = 0; i < 9; i++) {
+    const r = c[i * 4],
+      gg = c[i * 4 + 1],
+      b = c[i * 4 + 2];
+    col.push(
+      0.299 * r + 0.587 * gg + 0.114 * b,
+      128 - 0.168736 * r - 0.331264 * gg + 0.5 * b,
+      128 + 0.5 * r - 0.418688 * gg - 0.081312 * b,
+    );
+  }
+  return { ar: Math.min(255, Math.round((rw / rh) * 100)), bits, col };
+}
+const POP = new Uint8Array(256).map((_, i) => {
+  let n = 0,
+    x = i;
+  while (x) {
+    n += x & 1;
+    x >>= 1;
+  }
+  return n;
+});
+function imgMatch(src) {
+  const W = src.naturalWidth || src.width,
+    H = src.naturalHeight || src.height;
+  const cv = document.createElement("canvas");
+  const k = Math.min(1, 500 / Math.max(W, H));
+  cv.width = Math.round(W * k);
+  cv.height = Math.round(H * k);
+  cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height);
+  const t = trimCanvas(cv),
+    boxes = [
+      t,
+      [cv.width * 0.1, cv.height * 0.1, cv.width * 0.8, cv.height * 0.8],
+      [0, 0, cv.width, cv.height],
+    ];
+  const Q = [];
+  boxes.forEach((b) => {
+    for (let r = 0; r < 4; r++) {
+      const f = featOf(cv, b, r);
+      const hb = new Uint8Array(8);
+      f.bits.forEach((v, i) => {
+        if (v) hb[i >> 3] |= 128 >> (i & 7);
+      });
+      Q.push({ ar: f.ar, hb, col: f.col });
+    }
+  });
+  const { B, n, ids } = IMGF,
+    best = new Float32Array(n).fill(9);
+  for (let i = 0; i < n; i++) {
+    const o = i * 36;
+    for (const q of Q) {
+      let h = 0;
+      for (let j = 0; j < 8; j++) h += POP[B[o + 1 + j] ^ q.hb[j]];
+      let cd = 0;
+      for (let j = 0; j < 27; j++) cd += Math.abs(B[o + 9 + j] - q.col[j]);
+      const ad = Math.abs(Math.log((B[o] || 1) / (q.ar || 1)));
+      const sc =
+        (h / 64) * (window.__IW || 0.25) +
+        (cd / 27 / 255) * 1.6 * (window.__CW || 0.7) +
+        Math.min(1, ad) * 0.1;
+      if (sc < best[i]) best[i] = sc;
+    }
+  }
+  const byId = new Map();
+  M.stamps.forEach((s) => {
+    if (!s.hidden && !byId.has(s.id)) byId.set(s.id, s);
+  });
+  return [...best.keys()]
+    .filter((i) => byId.has(ids[i]))
+    .sort((a, b) => best[a] - best[b])
+    .slice(0, 24)
+    .map((i) => ({ s: byId.get(ids[i]), sc: best[i] }));
+}
+function openImgSearch() {
+  let ov = document.getElementById("imgsov");
+  if (!ov) {
+    ov = document.createElement("div");
+    ov.id = "imgsov";
+    ov.className = "cmpov";
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="cmp-box imgs-box" role="dialog" aria-label="البحث بالصورة"><div class="cmp-h"><h2>ابحث بصورة الطابع</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div>
+    <div class="imgs-in"><label class="imgs-drop" id="imgs-drop"><input type="file" accept="image/*" id="imgs-f" hidden><span class="imgs-pv" id="imgs-pv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><b>صوّر الطابع أو اختار صورة</b><small>صوّرو من فوق عخلفية فاتحة، وخلّي الطابع يعبّي الصورة</small></span></label>
+    <div class="imgs-r"><p class="imgs-st" id="imgs-st">بعد ما تختار الصورة بتطلع هون أقرب الطوابع إلها من الكتالوج.</p><div class="imgs-g" id="imgs-g"></div></div></div>
+    <p class="cmp-n">البحث بالصورة تجريبي: بيقارن الشكل والألوان، فشوف أول كم نتيجة. بيشتغل على الطوابع اللي إلها صور بالكتالوج.</p></div>`;
+  ov.hidden = false;
+  const close = () => {
+    ov.hidden = true;
+    document.removeEventListener("keydown", k, true);
+  };
+  const k = (e) => {
+    if (e.key === "Escape") {
+      e.stopImmediatePropagation();
+      close();
+    }
+  };
+  document.addEventListener("keydown", k, true);
+  ov.onclick = (e) => {
+    if (e.target === ov) close();
+  };
+  ov.querySelector("[data-x]").onclick = close;
+  loadImgFeat().catch(() => {});
+  const drop = ov.querySelector("#imgs-drop");
+  ["dragover", "dragenter"].forEach((ev) =>
+    drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      drop.classList.add("on");
+    }),
+  );
+  drop.addEventListener("dragleave", () => drop.classList.remove("on"));
+  const run = async (file) => {
+    if (!file || !/^image\//.test(file.type)) return;
+    const st = $("#imgs-st"),
+      g = $("#imgs-g");
+    const url = URL.createObjectURL(file);
+    $("#imgs-pv").innerHTML = `<img src="${url}" alt="">`;
+    st.textContent = "عم دوّر…";
+    g.innerHTML = "";
+    try {
+      await loadImgFeat();
+      if (!IMGF) throw new Error("feat");
+      const im = new Image();
+      await new Promise((ok, bad) => {
+        im.onload = ok;
+        im.onerror = bad;
+        im.src = url;
+      });
+      await new Promise((r) => setTimeout(r, 20));
+      const R = imgMatch(im);
+      st.textContent = "أقرب الطوابع لصورتك (الأقرب أول):";
+      g.innerHTML = R.map(
+        ({ s }) =>
+          `<button class="imgs-it" data-k="${s.k}"><span class="ph load" data-p="${s.t}"></span><b>${esc(s.v) || "—"}</b><small>${esc(M.groups[s.g].t)}${s.ly ? " · " + yl(s.ly) : ""}</small></button>`,
+      ).join("");
+      g.querySelectorAll(".imgs-it").forEach((b) => {
+        const ph = b.querySelector(".ph");
+        loadPack("t" + ph.dataset.p).then(() => {
+          const s = M.stamps[+b.dataset.k],
+            src = thumbFor(s);
+          ph.classList.remove("load");
+          if (src) ph.innerHTML = `<img src="${src}" alt="">`;
+        });
+        b.onclick = () => {
+          close();
+          openLB(
+            +b.dataset.k,
+            R.map((x) => x.s),
+          );
+        };
+      });
+    } catch (e) {
+      st.textContent = "تعذّر البحث. تأكد من الاتصال وجرّب صورة تانية.";
+    }
+  };
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault();
+    drop.classList.remove("on");
+    run(e.dataTransfer.files[0]);
+  });
+  ov.querySelector("#imgs-f").onchange = (e) => run(e.target.files[0]);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-imgs]");
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openImgSearch();
+});
+function heroArt() {
+  const sar = M.books.find((b) => b.key === "sar");
+  if (!sar) return "";
+  const L = M.stamps
+    .filter((s) => !s.hidden && (s.img || Number.isInteger(s.i)) && M.catBy[s.cat]?.b === sar.i)
+    .sort((a, b) =>
+      ((b.ci && b.ci.d) || M.groups[b.g].year || "").localeCompare(
+        (a.ci && a.ci.d) || M.groups[a.g].year || "",
+      ),
+    );
+  const pick = [];
+  const gs = new Set();
+  for (const s of L) {
+    if (gs.has(s.g)) continue;
+    gs.add(s.g);
+    pick.push(s);
+    if (pick.length === 3) break;
+  }
+  if (pick.length < 3) return "";
+  return `<div class="hero-art" aria-hidden="true">${pick.map((s, n) => `<span class="perf a${n + 1}"><span data-ck="${s.k}"></span></span>`).join("")}</div>`;
+}
+function layoutGroups() {
+  const b = document.getElementById("body");
+  if (!b) return;
+  const cols = parseInt(getComputedStyle(b).getPropertyValue("--cols")) || 6;
+  b.querySelectorAll(":scope>.grp").forEach((g) => {
+    const grid = g.querySelector(":scope>.grid");
+    const n = grid ? grid.querySelectorAll(":scope>.st").length : 0;
+    const wide = !!g.querySelector(":scope .grp.sub") || !!g.querySelector(":scope>.gnote") || n === 0;
+    const sp = wide ? cols : Math.min(Math.max(n, 1), cols);
+    g.style.setProperty("--sp", sp);
+    g.style.setProperty("--in", wide ? cols : sp);
+  });
+}
+let _lgT = 0;
+new MutationObserver(() => {
+  clearTimeout(_lgT);
+  _lgT = setTimeout(layoutGroups, 30);
+}).observe(document.getElementById("app") || document.body, { childList: true, subtree: true });
+addEventListener("resize", () => {
+  clearTimeout(_lgT);
+  _lgT = setTimeout(layoutGroups, 80);
+});
+function homeLatest() {
+  const sar = M.books.find((b) => b.key === "sar");
+  if (!sar) return "";
+  const gd = new Map();
+  M.stamps.forEach((s) => {
+    if (s.hidden || M.catBy[s.cat]?.b !== sar.i) return;
+    const d = (s.ci && s.ci.d) || M.groups[s.g].year || "";
+    const o = gd.get(s.g) || { d: "", L: [] };
+    if (d > o.d) o.d = d;
+    o.L.push(s);
+    gd.set(s.g, o);
+  });
+  const gs = [...gd.entries()]
+    .filter(([g, o]) => o.L.some((s) => s.img || Number.isInteger(s.i)))
+    .sort((a, b) => b[1].d.localeCompare(a[1].d))
+    .slice(0, 10);
+  if (!gs.length) return "";
+  const tiles = gs
+    .map(([g, o]) => {
+      const s = o.L.find((x) => x.img || Number.isInteger(x.i));
+      return `<button class="lt" data-lt="${s.k}" data-ltg="${g}"><span class="perf"><span data-ck="${s.k}"></span></span><b>${esc(M.groups[g].t)}</b><small><bdi dir="ltr">${esc((o.d || "").slice(0, 10))}</bdi> · ${o.L.length} ${o.L.length > 2 && o.L.length < 11 ? "طوابع" : "طابع"}</small></button>`;
+    })
+    .join("");
+  return `<section class="latest" aria-labelledby="lt-h"><div class="latest-h"><h2 id="lt-h">أحدث الإصدارات</h2><button class="more" data-ltb="${sar.i}">عرض الكل ←</button></div><div class="latest-b"><div class="rail">${tiles}</div></div></section>`;
+}
+function homeTimeline() {
+  const keys = ["arab", "fr", "man", "sy", "uar", "sar"],
+    cols = { arab: "#2f6b45", fr: "#5b5a8f", man: "#8a5a2b", sy: "#0e5249", uar: "#a8352b", sar: "#c29235" };
+  const bs = keys.map((k) => M.books.find((b) => b.key === k)).filter((b) => b && b.y0);
+  if (!bs.length) return "";
+  const lo = Math.min(...bs.map((b) => b.y0)),
+    hi = Math.max(...bs.map((b) => b.y1));
+  return `<section class="sec"><div class="sec-h"><h2>تاريخ الطوابع السورية</h2><p>اضغط على أي فترة للدخول إليها</p></div>
+    <div class="tl">${bs.map((b) => `<button data-tlb="${b.i}" style="--c:${cols[b.key]};--w:${Math.round(Math.sqrt(Math.max(2, b.y1 - b.y0 + 1)) * 10)}"><b>${esc(b.n)}</b><span class="num"><bdi dir="ltr">${b.y0}–${b.y1}</bdi> · ${b.cnt.toLocaleString("en")} طابع</span></button>`).join("")}</div>
+    <div class="tl-l num"><span>${lo}</span><span>${hi}</span></div></section>`;
+}
+function homeRecent() {
+  const seen = new Set(),
+    L = [];
+  const cu = M.stamps
+    .filter((s) => s.custom && !s.hidden && s.img)
+    .sort((a, b) => ((ED.stamps[b.eid] || {}).o || 0) - ((ED.stamps[a.eid] || {}).o || 0));
+  cu.forEach((s) => {
+    if (!seen.has(s.id)) {
+      seen.add(s.id);
+      L.push(s);
+    }
+  });
+  Object.keys(ED.imgs || {})
+    .reverse()
+    .forEach((id) => {
+      const s = M.stamps.find((x) => x.id === id);
+      if (s && !s.hidden && !seen.has(id)) {
+        seen.add(id);
+        L.push(s);
+      }
+    });
+  if (!L.length) return "";
+  return `<section class="sec"><div class="sec-h"><h2>آخر الإضافات</h2><p>طوابع وصور أضيفت حديثاً</p></div>
+    <div class="recent">${L.slice(0, 12)
+      .map(
+        (s) =>
+          `<button class="rc" data-rc="${s.k}"><span class="im"><img src="${s.img}" alt="" loading="lazy"></span><b>${esc(s.v || "")}</b><small>${esc(M.groups[s.g].t)}</small></button>`,
+      )
+      .join("")}</div></section>`;
+}
 function showHome(anchor) {
   view = { kind: "home" };
   const years = M.cats.flatMap((c) => [c.y0, c.y1]).filter(Boolean);
@@ -2361,16 +3107,25 @@ function showHome(anchor) {
   ) => `<button class="card" data-c="${c.i}">${editing ? `<span class="cedit" data-cedit="${c.i}" role="button" title="تعديل القسم أو حذفه" aria-label="تعديل القسم أو حذفه">✎</span>` : ""}<span class="im" ${!c.cover && c.coverK != null ? `data-ck="${c.coverK}"` : ""}>${c.cover ? `<img src="${c.cover}" alt="" loading="lazy">` : c.coverK == null ? '<span class="nocov">لا توجد صور بعد</span>' : ""}</span>
     <span class="bd"><span class="t"${tx(c.tk + ":n")}>${esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
     <span class="mt"><span class="c num">${c.cnt.toLocaleString("en")} طابع</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
-  $("#app").innerHTML = `<section class="hero"><div class="wrap">
-      <div class="eyebrow">كتالوج مرجعي مصوّر</div>
-      <h1${tx("hero:h")}>${esc(T("hero:h", "الطوابع السورية"))}</h1>
+  $("#app").innerHTML = `<section class="hero hero-m">${MOSAIC}<div class="wrap"><div class="hero-t">
+      <img class="hero-logo" src="assets/img/logo.webp" width="760" height="518" alt="">
+      <h1 class="vh"${tx("hero:h")}>${esc(T("hero:h", "الطوابع السورية"))}</h1>
       <p${tx("hero:p")}>${esc(T("hero:p", "كتالوج مصوّر للطوابع السورية: البريدية والمالية وليبلات معرض دمشق الدولي وطوابع سندريلا، مع صورة كل طابع ورقمه وسنة إصداره."))}</p>
       <label class="hsearch"><span hidden>بحث</span><input id="hq" type="search" placeholder="ابحث بالفئة أو الرقم أو اسم المجموعة، مثل: مكافحة السل 1955" autocomplete="off">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></label>
-      <div class="stats"><div><b class="num">${M.stamps.length.toLocaleString("en")}</b><span>طابع</span></div><div><b class="num">${M.books.filter((b) => b.cnt).length}</b><span>كتالوجات</span></div><div><b class="num">${M.cats.length}</b><span>قسم</span></div><div><b class="num"><bdi dir="ltr">${Math.min(...years)}–${Math.max(...years)}</bdi></b><span>الفترة</span></div></div>
-    </div></section>
+      <button type="button" class="imgs-cta" data-imgs><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>عندك طابع وما بتعرفو؟ ابحث بصورتو</span></button>
+    </div></div></section>
     <div class="wrap">
+      ${homeLatest()}
+      ${homeTimeline()}
+      <section class="sec"><div class="kpis">
+        <div><b class="num">${M.stamps.filter((s) => !s.hidden).length.toLocaleString("en")}</b><span>طابع في الكتالوج</span></div>
+        <div><b class="num">${M.stamps.filter((s) => !s.hidden && (s.img || Number.isInteger(s.i))).length.toLocaleString("en")}</b><span>طابع مصوّر</span></div>
+        <div><b class="num">${M.books.filter((b) => b.cnt).length}</b><span>كتالوج</span></div>
+        <div><b class="num"><bdi dir="ltr">${Math.min(...years)}–${Math.max(...years)}</bdi></b><span>الفترة</span></div></div></section>
+      ${homeRecent()}
       <section class="sec" id="sections">
+        <div class="sec-h"><h2>الكتالوجات</h2></div>
         <div class="cards books kinds">${KORDER.map(kindCard).join("")}${editing ? '<button class="card addcat" id="addkind"><span class="plus">＋</span>إضافة تصنيف جديد</button>' : ""}</div></section>
       <section class="about" id="info"><h3>عن الكتالوج</h3>
         <p>يضمّ الموقع الطوابع البريدية السورية مقسّمةً حسب الفترة، والطوابع المالية موزّعةً على ستة كتالوجات، وليبلات معرض دمشق الدولي، وطوابع سندريلا، ومرتّبةً داخل كل كتالوج في أقسامه ومجموعاته الأصلية، ولكل طابع صورته وفئته ورقمه وسنة إصداره.</p>
@@ -2397,6 +3152,28 @@ function showHome(anchor) {
         }),
     );
   if ($("#addkind")) $("#addkind").onclick = () => openCardAdd("kind");
+  $("#app")
+    .querySelectorAll("[data-lt]")
+    .forEach(
+      (x) =>
+        (x.onclick = () => {
+          const g = +x.dataset.ltg,
+            L = M.stamps.filter((t) => t.g === g && !t.hidden);
+          openLB(+x.dataset.lt, L);
+        }),
+    );
+  $("#app")
+    .querySelectorAll("[data-ltb],[data-tlb]")
+    .forEach((x) => (x.onclick = () => go("b" + (x.dataset.ltb || x.dataset.tlb))));
+  $("#app")
+    .querySelectorAll("[data-rc]")
+    .forEach(
+      (x) =>
+        (x.onclick = () => {
+          const s = M.stamps[+x.dataset.rc];
+          openLB(s.k, [s]);
+        }),
+    );
   if ($("#bkreset"))
     $("#bkreset").onclick = async () => {
       try {
@@ -2552,7 +3329,7 @@ function showCat(ci, yi) {
       return a.map((x) => `<button data-h="c${x.i}">${esc(x.n)}</button><span>/</span>`).join("");
     })()}<span>${esc(c.n)}</span></div>
     <div class="phead"><div><h1${tx(c.tk + ":n")}>${esc(c.n)}</h1><p${tx(c.tk + ":d")}>${esc(c.d) || (editing ? "＋ وصف" : "")}</p>${editing ? '<div class="catmenu"><button id="cedit">تعديل اسم القسم أو حذفه</button><button id="gnew">＋ مجموعة جديدة</button></div>' : ""}</div>
-      <div class="facts"><div><b class="num">${c.cnt}</b>طابع</div><div><b class="num">${ngroups}</b>مجموعة</div><div><b class="num">${ys.length}</b>سنة</div></div></div>
+      <div class="facts">${progHTML(inCat)}<div><b class="num">${c.cnt}</b>طابع</div><div><b class="num">${ngroups}</b>مجموعة</div><div><b class="num">${ys.length}</b>سنة</div></div></div>
     ${c.kids.length || editing ? `<section class="sec kidsec" style="padding-top:6px">${c.kids.length ? '<div class="sec-h"><div><h2>البطاقات الداخلية</h2></div></div>' : ""}${editing && c.kids.length ? '<p class="droproot">اسحب بطاقة إلى هنا لإخراجها وجعلها بطاقة رئيسية في الكتالوج</p>' : ""}<div class="cards">${c.kids.map(catCard).join("")}${editing ? '<button class="card addcat" id="addkid"><span class="plus">＋</span>إضافة بطاقة داخلية</button>' : ""}</div></section>` : ""}
     <div class="layout">
       <section>
@@ -2562,7 +3339,8 @@ function showCat(ci, yi) {
               <div class="yopts" role="listbox"><button data-h="${href("all")}" data-yt="كل السنوات" aria-current="${all}"><span>كل السنوات</span><span class="num">${inCat.length}</span></button>${ys.map((yy, k) => `<button data-h="${href(k)}" data-yt="${esc(yy)}" aria-current="${!all && k === y}"><span>${yl(yy)}</span><span class="num">${cnt(yy)}</span></button>`).join("")}</div>
               <p class="ynone" hidden>لا توجد طوابع في هذه السنة</p></div></div>
           <div class="pager">${prevBtn}${nextBtn}</div></div>
-        <div id="body"></div>
+        ${editing ? "" : `<div class="vtools"><div class="seg" role="group" aria-label="طريقة العرض"><button data-vm="cards" aria-pressed="${VM.mode !== "table"}">بطاقات</button><button data-vm="table" aria-pressed="${VM.mode === "table"}">جدول</button><button data-vm="album" aria-pressed="${VM.mode === "album"}">ألبوم</button></div><div class="seg" role="group" aria-label="حجم الصور"${VM.mode !== "cards" ? " hidden" : ""}><button data-vz="s" aria-pressed="${VM.size === "s"}">صغير</button><button data-vz="m" aria-pressed="${VM.size === "m"}">وسط</button><button data-vz="l" aria-pressed="${VM.size === "l"}">كبير</button></div><label class="vf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg><input id="vf" type="search" placeholder="فلترة: قيمة، اسم، رقم سكوت…" value="${esc(VF.q)}" autocomplete="off" aria-label="فلترة الطوابع في هذه الصفحة"></label><button class="vbtn" id="vimg" aria-pressed="${VF.img}">بصور بس</button><span class="sp"></span><button class="vbtn" id="vplay">▶ عرض شرائح</button><button class="vbtn" id="vprint">طباعة الناقص</button></div>`}
+        <div id="body" data-sz="${VM.size}"></div>
         ${all ? "" : `<div class="pager bottom">${prevBtn}${nextBtn}</div>`}
       </section></div>${cnav}</div>`;
   $("#app")
@@ -2629,6 +3407,41 @@ function showCat(ci, yi) {
   };
   yp.onclick = (e) => e.stopPropagation();
   if ($("#gnew")) $("#gnew").onclick = () => openGroupEdit(null, c);
+  $("#app")
+    .querySelectorAll("[data-vm]")
+    .forEach(
+      (b) =>
+        (b.onclick = () => {
+          VM.mode = b.dataset.vm;
+          vmSave();
+          const y0 = scrollY;
+          showCat(ci, yi);
+          scrollTo(0, y0);
+        }),
+    );
+  $("#app")
+    .querySelectorAll("[data-vz]")
+    .forEach(
+      (b) =>
+        (b.onclick = () => {
+          VM.size = b.dataset.vz;
+          vmSave();
+          $("#body").dataset.sz = VM.size;
+          $("#app")
+            .querySelectorAll("[data-vz]")
+            .forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+          layoutGroups();
+        }),
+    );
+  if ($("#vplay"))
+    $("#vplay").onclick = () => {
+      const L = visList();
+      if (L.length) {
+        openLB(L[0].k, L);
+        lbPlay(true);
+      }
+    };
+  if ($("#vprint")) $("#vprint").onclick = () => printMissing(c, list);
   const on = $('#rail [aria-current="true"]');
   if (on) on.scrollIntoView({ inline: "center", block: "nearest" });
   const sOn = $('.ylist [aria-current="true"]');
@@ -2638,7 +3451,21 @@ function showCat(ci, yi) {
     const t = $(".layout").getBoundingClientRect().top + scrollY - $("#top").offsetHeight - 10;
     if (scrollY > t) scrollTo(0, t);
   }
-  renderStamps($("#body"), list, { yearSep: all });
+  const drawBody = () => renderStamps($("#body"), vfApply(list), { yearSep: all });
+  drawBody();
+  if ($("#vf")) {
+    let vt = 0;
+    $("#vf").oninput = (e) => {
+      VF.q = e.target.value;
+      clearTimeout(vt);
+      vt = setTimeout(drawBody, 180);
+    };
+    $("#vimg").onclick = (e) => {
+      VF.img = !VF.img;
+      e.currentTarget.setAttribute("aria-pressed", String(VF.img));
+      drawBody();
+    };
+  }
   if (editing) {
     const empties = M.groups
       .map((g, gi) => ({ g, gi }))
@@ -2794,6 +3621,16 @@ function showSearch(q) {
 
 function renderStamps(el, list, { yearSep, catSep } = {}) {
   if (window.albPre) list = albPre(el, list);
+  el.__list = list;
+  if (el.id === "body" && view && view.kind === "cat") yRail(el, list, yearSep);
+  if (el.id === "body" && !editing && view && view.kind === "cat" && VM.mode === "table" && list.length) {
+    renderTable(el, list, yearSep);
+    return;
+  }
+  if (el.id === "body" && !editing && view && view.kind === "cat" && VM.mode === "album" && list.length) {
+    renderAlbumPages(el, list, yearSep);
+    return;
+  }
   if (!list.length) {
     el.innerHTML =
       '<p class="empty">' +
@@ -2832,7 +3669,7 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
       if (hd !== lastH) {
         close();
         lastG = -1;
-        html += `<h2 class="yearsep${catSep ? " gocat" : ""}"${catSep ? ` data-gocat="${s.cat}" title="فتح القسم"` : ""}>${catSep ? esc(hd) : yl(hd)}</h2>`;
+        html += `<h2 class="yearsep${catSep ? " gocat" : ""}" data-yk="${esc(String(hd))}"${catSep ? ` data-gocat="${s.cat}" title="فتح القسم"` : ""}>${catSep ? esc(hd) : yl(hd)}</h2>`;
         lastH = hd;
       }
     }
@@ -3199,7 +4036,61 @@ const step = (d) => {
     showLB();
   }
 };
-$("#lb-close").onclick = closeLB;
+$("#lb-play").onclick = () => lbPlay(!lbT);
+$("#lb-cmp").onclick = () => {
+  lbPlay(false);
+  openCompare();
+};
+{
+  const lens = document.createElement("div");
+  lens.className = "lens";
+  lens.hidden = true;
+  stage.appendChild(lens);
+  let on = false;
+  $("#lb-lens").onclick = () => {
+    on = !on;
+    $("#lb-lens").setAttribute("aria-pressed", String(on));
+    stage.classList.toggle("lens-on", on);
+    if (!on) lens.hidden = true;
+  };
+  stage.addEventListener("mousemove", (e) => {
+    if (!on || img.hidden || Z.s > 1) return;
+    const r = img.getBoundingClientRect(),
+      sr = stage.getBoundingClientRect();
+    const x = e.clientX - r.left,
+      y = e.clientY - r.top;
+    if (x < 0 || y < 0 || x > r.width || y > r.height) {
+      lens.hidden = true;
+      return;
+    }
+    const k = 3,
+      d = 180;
+    lens.hidden = false;
+    lens.style.left = e.clientX - sr.left - d / 2 + "px";
+    lens.style.top = e.clientY - sr.top - d / 2 + "px";
+    lens.style.backgroundImage = `url("${img.currentSrc || img.src}")`;
+    lens.style.backgroundSize = `${r.width * k}px ${r.height * k}px`;
+    lens.style.backgroundPosition = `${-(x * k - d / 2)}px ${-(y * k - d / 2)}px`;
+  });
+  stage.addEventListener("mouseleave", () => {
+    lens.hidden = true;
+  });
+}
+$("#lb-link").onclick = async () => {
+  const s = lbList[lbI];
+  if (!s) return;
+  const u = stampLink(s);
+  try {
+    await navigator.clipboard.writeText(u);
+    toast("تم نسخ رابط الطابع");
+  } catch (e) {
+    prompt("انسخ الرابط:", u);
+  }
+};
+$("#lb-close").onclick = () => {
+  lbPlay(false);
+  closeLB();
+};
 $("#lb-prev").onclick = (e) => {
   e.stopPropagation();
   step(-1);

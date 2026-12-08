@@ -163,6 +163,7 @@
       auth: { persistSession: true, autoRefreshToken: true, storageKey: "syr-album-auth" },
     });
     loadCloudEdits();
+    mkLoadForSale();
     sb.auth.onAuthStateChange((ev, session) => {
       const u = session ? session.user : null;
       if ((u && u.id) !== (user && user.id)) setUser(u);
@@ -173,6 +174,7 @@
   async function setUser(u) {
     user = u;
     plan = null;
+    mkUser(u);
     if (!u) {
       if (typeof M !== "undefined" && M && M.baseBooks.some((b) => b.priv)) {
         location.hash = "";
@@ -424,6 +426,13 @@
         },
         true,
       );
+    }
+  };
+  window.albStOf = (s) => {
+    try {
+      return ON() ? stOf(s) : "";
+    } catch (e) {
+      return "";
     }
   };
   window.albPre = function (el, list) {
@@ -1781,6 +1790,529 @@
 
   updBtn();
   initCloud();
+  /* ===== سوق الطوابع: إعلانات التجار + علامة «للبيع» + «نبّهني» ===== */
+  const MK_CONDS = { M: "جديد", H: "جديد بأثر مفصلة", U: "مستعمل", X: "مختلط" };
+  const MK_CUR = "ليرة سورية جديدة";
+  const MK_COUNTRIES = [
+    "سوريا",
+    "لبنان",
+    "الأردن",
+    "العراق",
+    "فلسطين",
+    "مصر",
+    "السعودية",
+    "تركيا",
+    "فرنسا",
+    "بريطانيا",
+    "ألمانيا",
+    "الولايات المتحدة",
+    "دول متعددة",
+  ];
+  let FORSALE = new Set(),
+    dealerMe = null,
+    WATCH = new Set(),
+    mkUserId = null;
+  const mkFmt = (p) => Number(p).toLocaleString("en") + " " + MK_CUR;
+  const mkTel = (s) => String(s || "").replace(/[^0-9+]/g, "");
+  const mkWa = (s) => {
+    let d = String(s || "").replace(/\D/g, "");
+    if (d.startsWith("00")) d = d.slice(2);
+    else if (d.startsWith("0")) d = "963" + d.slice(1);
+    return d;
+  };
+  const mkSafeUrl = (u) => (/^https:\/\//.test(String(u || "")) ? String(u) : "");
+  function mkContact(L) {
+    const d = L.dealers || {},
+      w = d.whatsapp || d.phone,
+      t = d.phone;
+    const msg = `مرحباً، رأيت إعلانك «${L.title}» بسعر ${mkFmt(L.price)} على موقع الطوابع السورية. هل ما زال متوفراً؟`;
+    return `<div class="mk-ct">${w ? `<a class="wa" href="https://wa.me/${mkWa(w)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">واتساب</a>` : ""}${t ? `<a class="mk-tel" href="tel:${esc(mkTel(t))}" title="اتصال"><bdi dir="ltr">${esc(t)}</bdi></a>` : ""}</div>`;
+  }
+  async function mkLoadForSale() {
+    if (!sb) return;
+    try {
+      const { data, error } = await sb
+        .from("listings")
+        .select("stamp_id")
+        .not("stamp_id", "is", null)
+        .eq("status", "active")
+        .limit(5000);
+      if (error) throw error;
+      FORSALE = new Set(data.map((r) => r.stamp_id));
+      mkDeco(document);
+    } catch (e) {
+      console.warn("market", e);
+    }
+  }
+  function mkDeco(root) {
+    if (!FORSALE.size || typeof M === "undefined" || !M) return;
+    (root || document).querySelectorAll(".st[data-k],.mount[data-k],tr[data-k]").forEach((el) => {
+      const s = M.stamps[+el.dataset.k];
+      if (!s || !FORSALE.has(s.id) || el.querySelector(".sale")) return;
+      const b = document.createElement("span");
+      b.className = "sale";
+      b.textContent = "للبيع";
+      const host = el.matches("tr") ? el.querySelector(".tv") : el.querySelector(".mw") || el;
+      host.appendChild(b);
+    });
+  }
+  window.mkDeco = mkDeco;
+  async function mkUser(u) {
+    dealerMe = null;
+    WATCH = new Set();
+    mkUserId = u ? u.id : null;
+    if (!u || !sb) return;
+    try {
+      const [d, w] = await Promise.all([
+        sb.from("dealers").select("*").eq("user_id", u.id).maybeSingle(),
+        sb.from("watches").select("stamp_id"),
+      ]);
+      if (mkUserId !== u.id) return;
+      dealerMe = d.data || null;
+      WATCH = new Set((w.data || []).map((r) => r.stamp_id));
+      mkAlerts();
+    } catch (e) {
+      console.warn("market user", e);
+    }
+  }
+  async function mkAlerts() {
+    if (!WATCH.size || !mkUserId) return;
+    const k = "syr-mk-seen:" + mkUserId;
+    let seen = 0;
+    try {
+      seen = +localStorage.getItem(k) || 0;
+    } catch (e) {}
+    const since = new Date(seen || Date.now() - 14 * 864e5).toISOString();
+    const { data } = await sb
+      .from("listings")
+      .select("id,stamp_id,created_at")
+      .eq("status", "active")
+      .in("stamp_id", [...WATCH].slice(0, 300))
+      .gt("created_at", since);
+    if (!data || !data.length) return;
+    const t = document.createElement("div");
+    t.className = "mk-alert";
+    t.setAttribute("role", "status");
+    t.innerHTML = `<span>صار في <b>${data.length}</b> ${data.length > 2 && data.length < 11 ? "طوابع" : "طابع"} من تنبيهاتك معروض للبيع</span><button type="button" class="mk-a-go">شوفهن</button><button type="button" class="mk-a-x" aria-label="إغلاق">✕</button>`;
+    document.body.appendChild(t);
+    const done = () => {
+      try {
+        localStorage.setItem(k, String(Date.now()));
+      } catch (e) {}
+      t.remove();
+    };
+    t.querySelector(".mk-a-go").onclick = () => {
+      done();
+      MKF.w = true;
+      go("market");
+    };
+    t.querySelector(".mk-a-x").onclick = done;
+  }
+  const MKF = { q: "", c: "", cond: "", w: false };
+  let mkRows = [];
+  window.showMarket = async function () {
+    view = { kind: "market" };
+    document.body.classList.remove("home");
+    $("#app").innerHTML = `<div class="wrap mk">
+    <div class="crumbs"><button data-h="">الرئيسية</button><span>/</span><span>سوق الطوابع</span></div>
+    <div class="phead"><div><h1>سوق الطوابع</h1><p>طوابع ومجموعات معروضة للبيع من تجار وافق عليهم الموقع. التواصل والدفع بينك وبين التاجر مباشرة، والموقع ما بيستلم أي مبلغ.</p></div></div>
+    <div id="mk-me" class="mk-me"></div>
+    <div class="mk-bar"><label class="vf"><input id="mk-q" type="search" placeholder="ابحث بالعنوان أو الوصف…" value="${esc(MKF.q)}" aria-label="بحث في الإعلانات"></label>
+      <select id="mk-c" aria-label="البلد"><option value="">كل البلدان</option></select>
+      <select id="mk-cond" aria-label="الحالة"><option value="">كل الحالات</option>${Object.entries(MK_CONDS)
+        .map(([k, n]) => `<option value="${k}" ${MKF.cond === k ? "selected" : ""}>${n}</option>`)
+        .join("")}</select>
+      ${mkUserId ? `<button class="vbtn" id="mk-w" aria-pressed="${MKF.w}">تنبيهاتي بس</button>` : ""}</div>
+    <div class="mk-grid" id="mk-grid"><p class="empty">جارٍ تحميل الإعلانات…</p></div></div>`;
+    $("#app")
+      .querySelectorAll("[data-h]")
+      .forEach((x) => (x.onclick = () => go(x.dataset.h)));
+    scrollTo(0, 0);
+    if (!sb) {
+      $("#mk-grid").innerHTML =
+        '<p class="empty">السوق يحتاج اتصال بالإنترنت وحساب الموقع. جرّب بعد قليل.</p>';
+      return;
+    }
+    mkMe();
+    const { data, error } = await sb
+      .from("listings")
+      .select(
+        "id,user_id,title,country,price,currency,cond,descr,images,stamp_id,status,created_at,dealers(name,phone,whatsapp,city)",
+      )
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (!$("#mk-grid")) return;
+    if (error) {
+      $("#mk-grid").innerHTML =
+        '<p class="empty">تعذّر تحميل الإعلانات. إذا كنت المدير، تأكد أنك شغّلت ملف market-setup.sql في Supabase.</p>';
+      return;
+    }
+    mkRows = data || [];
+    const cs = [...new Set(mkRows.map((r) => r.country))].sort();
+    $("#mk-c").insertAdjacentHTML(
+      "beforeend",
+      cs.map((c) => `<option ${MKF.c === c ? "selected" : ""}>${esc(c)}</option>`).join(""),
+    );
+    let t = 0;
+    $("#mk-q").oninput = (e) => {
+      MKF.q = e.target.value;
+      clearTimeout(t);
+      t = setTimeout(mkDraw, 150);
+    };
+    $("#mk-c").onchange = (e) => {
+      MKF.c = e.target.value;
+      mkDraw();
+    };
+    $("#mk-cond").onchange = (e) => {
+      MKF.cond = e.target.value;
+      mkDraw();
+    };
+    if ($("#mk-w"))
+      $("#mk-w").onclick = (e) => {
+        MKF.w = !MKF.w;
+        e.currentTarget.setAttribute("aria-pressed", String(MKF.w));
+        mkDraw();
+      };
+    mkDraw();
+    if (MKF.w && mkUserId) {
+      try {
+        localStorage.setItem("syr-mk-seen:" + mkUserId, String(Date.now()));
+      } catch (e) {}
+    }
+  };
+  function mkDraw() {
+    const g = $("#mk-grid");
+    if (!g) return;
+    const q = norm(MKF.q);
+    const L = mkRows.filter(
+      (r) =>
+        (!MKF.c || r.country === MKF.c) &&
+        (!MKF.cond || r.cond === MKF.cond) &&
+        (!MKF.w || (r.stamp_id && WATCH.has(r.stamp_id))) &&
+        (!q || norm(r.title + " " + (r.descr || "")).includes(q)),
+    );
+    if (!L.length) {
+      g.innerHTML = `<p class="empty">${mkRows.length ? "ما في إعلانات بهالفلترة." : "لسا ما في إعلانات بالسوق."}</p>`;
+      return;
+    }
+    g.innerHTML = L.map((r) => {
+      const d = r.dealers || {},
+        im = mkSafeUrl((r.images || [])[0]);
+      return `<article class="mk-card"><button class="mk-im" data-mk="${esc(r.id)}" aria-label="تفاصيل الإعلان">${im ? `<img src="${esc(im)}" alt="" loading="lazy">` : ""}${(r.images || []).length > 1 ? `<span class="mk-n">${r.images.length} صور</span>` : ""}</button>
+    <div class="mk-b"><h3>${esc(r.title)}</h3><div class="mk-meta"><span class="mk-ctry">${esc(r.country)}</span><span>${MK_CONDS[r.cond] || ""}</span></div>
+    <div class="mk-p num">${esc(mkFmt(r.price))}</div><div class="mk-d">${esc(d.name || "")}${d.city ? " · " + esc(d.city) : ""}</div>${mkContact(r)}</div></article>`;
+    }).join("");
+    g.querySelectorAll("[data-mk]").forEach(
+      (b) => (b.onclick = () => mkDetail(mkRows.find((r) => r.id === b.dataset.mk))),
+    );
+  }
+  function mkOverlay(html) {
+    let ov = document.getElementById("mkov");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "mkov";
+      ov.className = "cmpov";
+      document.body.appendChild(ov);
+    }
+    ov.innerHTML = `<div class="cmp-box mk-box" role="dialog">${html}</div>`;
+    ov.hidden = false;
+    const close = () => {
+      ov.hidden = true;
+      document.removeEventListener("keydown", k, true);
+    };
+    const k = (e) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    document.addEventListener("keydown", k, true);
+    ov.onclick = (e) => {
+      if (e.target === ov) close();
+    };
+    ov.querySelector("[data-x]")?.addEventListener("click", close);
+    return { ov, close };
+  }
+  function mkDetail(r) {
+    if (!r) return;
+    const d = r.dealers || {},
+      ims = (r.images || []).map(mkSafeUrl).filter(Boolean);
+    const { ov } =
+      mkOverlay(`<div class="cmp-h"><h2>${esc(r.title)}</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div>
+    <div class="mk-dt"><div class="mk-gal"><div class="mk-main">${ims[0] ? `<img src="${esc(ims[0])}" alt="">` : ""}</div>${ims.length > 1 ? `<div class="mk-th">${ims.map((u, n) => `<button data-i="${n}" class="${n ? "" : "on"}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}</div>
+    <div class="mk-info"><div class="mk-p num">${esc(mkFmt(r.price))}</div><dl><dt>البلد</dt><dd>${esc(r.country)}</dd><dt>الحالة</dt><dd>${MK_CONDS[r.cond] || ""}</dd><dt>التاجر</dt><dd>${esc(d.name || "")}${d.city ? " · " + esc(d.city) : ""}</dd><dt>تاريخ النشر</dt><dd><bdi dir="ltr">${esc(String(r.created_at).slice(0, 10))}</bdi></dd></dl>
+    ${r.descr ? `<p class="mk-desc">${esc(r.descr)}</p>` : ""}${mkContact(r)}${r.stamp_id && M.stamps.some((s) => s.id === r.stamp_id) ? `<button class="vbtn" id="mk-open-st">افتح الطابع بالكتالوج</button>` : ""}</div></div>`);
+    ov.querySelectorAll(".mk-th [data-i]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          ov.querySelector(".mk-main").innerHTML = `<img src="${esc(ims[+b.dataset.i])}" alt="">`;
+          ov.querySelectorAll(".mk-th button").forEach((x) => x.classList.toggle("on", x === b));
+        }),
+    );
+    const os = ov.querySelector("#mk-open-st");
+    if (os)
+      os.onclick = () => {
+        ov.hidden = true;
+        go("s-" + encodeURIComponent(r.stamp_id));
+      };
+  }
+  async function mkMe() {
+    const box = $("#mk-me");
+    if (!box) return;
+    if (!user) {
+      box.innerHTML = `<div class="mk-note"><span>بدك تبيع طوابع؟ سجّل دخول واطلب تصير تاجر بالموقع.</span><button class="vbtn" id="mk-login">تسجيل الدخول</button></div>`;
+      $("#mk-login").onclick = () => showLogin();
+      return;
+    }
+    if (dealerMe === null) {
+      try {
+        const { data } = await sb.from("dealers").select("*").eq("user_id", user.id).maybeSingle();
+        dealerMe = data || false;
+      } catch (e) {
+        dealerMe = false;
+      }
+    }
+    if (!box.isConnected) return;
+    const adm = plan && plan.admin ? `<button class="vbtn" id="mk-adm">طلبات التجار</button>` : "";
+    if (!dealerMe) {
+      box.innerHTML = `<div class="mk-note"><span>بدك تبيع طوابع؟ قدّم طلب لتصير تاجر، وبعد موافقة المدير بتقدر تنزّل إعلاناتك.</span><button class="vbtn" id="mk-req">طلب حساب تاجر</button>${adm}</div>`;
+      $("#mk-req").onclick = mkReqForm;
+    } else if (dealerMe.status === "pending")
+      box.innerHTML = `<div class="mk-note"><span>طلبك لتصير تاجر قيد المراجعة. رح تقدر تنزّل إعلانات بس يوافق المدير.</span>${adm}</div>`;
+    else if (dealerMe.status === "blocked")
+      box.innerHTML = `<div class="mk-note"><span>حسابك كتاجر موقوف. تواصل مع إدارة الموقع.</span>${adm}</div>`;
+    else {
+      box.innerHTML = `<div class="mk-note ok"><span>أهلاً ${esc(dealerMe.name)}، حسابك كتاجر مفعّل.</span><button class="vbtn on" id="mk-add">＋ أضف إعلان</button><button class="vbtn" id="mk-mine">إعلاناتي</button>${adm}</div>`;
+      $("#mk-add").onclick = () => mkForm();
+      $("#mk-mine").onclick = mkMine;
+    }
+    if ($("#mk-adm")) $("#mk-adm").onclick = mkAdmin;
+  }
+  function mkReqForm() {
+    const { ov, close } =
+      mkOverlay(`<div class="cmp-h"><h2>طلب حساب تاجر</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div>
+  <form class="mk-form" id="mk-rf"><label>اسم المحل أو التاجر<input id="rf-n" required maxlength="80"></label><label>رقم التلفون<input id="rf-p" required inputmode="tel" placeholder="09xxxxxxxx" dir="ltr"></label>
+  <label>رقم الواتساب (إذا غير رقم التلفون)<input id="rf-w" inputmode="tel" dir="ltr"></label><label>المدينة<input id="rf-c" maxlength="60"></label>
+  <p class="mk-hint">رقمك بيظهر للناس على إعلاناتك ليتواصلوا معك.</p><div class="mk-msg" id="rf-m"></div><button class="btn" type="submit">إرسال الطلب</button></form>`);
+    ov.querySelector("#mk-rf").onsubmit = async (e) => {
+      e.preventDefault();
+      const v = (id) => ov.querySelector(id).value.trim();
+      const ph = v("#rf-p"),
+        wa = v("#rf-w");
+      if (!/^[0-9+ ]{6,20}$/.test(ph) || (wa && !/^[0-9+ ]{6,20}$/.test(wa))) {
+        ov.querySelector("#rf-m").textContent = "اكتب الرقم بالأرقام بس.";
+        return;
+      }
+      const { error } = await sb
+        .from("dealers")
+        .insert({
+          user_id: user.id,
+          name: v("#rf-n"),
+          phone: ph,
+          whatsapp: wa || null,
+          city: v("#rf-c") || null,
+        });
+      if (error) {
+        ov.querySelector("#rf-m").textContent = "تعذّر إرسال الطلب، حاول مرة تانية.";
+        return;
+      }
+      dealerMe = null;
+      close();
+      toast("انبعت طلبك، ناطر موافقة المدير");
+      mkMe();
+    };
+  }
+  function mkForm(pre) {
+    pre = pre || {};
+    const { ov, close } =
+      mkOverlay(`<div class="cmp-h"><h2>إعلان جديد</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div>
+  <form class="mk-form" id="mk-f"><label>الصور (إجباري، لحد 4)<input id="f-im" type="file" accept="image/*" multiple required></label><div class="mk-prev" id="f-prev"></div>
+  <label>بلد الطوابع (إجباري)<input id="f-c" required list="mk-cl" value="${esc(pre.country || "")}"><datalist id="mk-cl">${MK_COUNTRIES.map((c) => `<option value="${c}">`).join("")}</datalist></label>
+  <label>العنوان<input id="f-t" required maxlength="120" value="${esc(pre.title || "")}" placeholder="مثلاً: مجموعة طوابع لبنانية قديمة"></label>
+  <div class="mk-row"><label>السعر بـ${MK_CUR} (إجباري)<input id="f-p" required type="number" min="0" step="1" inputmode="numeric" dir="ltr"></label>
+  <label>الحالة (إجباري)<select id="f-cd" required><option value="">اختار…</option>${Object.entries(MK_CONDS)
+    .map(([k, n]) => `<option value="${k}">${n}</option>`)
+    .join("")}</select></label></div>
+  <label>وصف (اختياري)<textarea id="f-d" maxlength="1000" rows="3"></textarea></label>
+  ${pre.stamp_id ? `<p class="mk-hint">الإعلان مربوط بطابع من الكتالوج، فبتطلع عليه علامة «للبيع».</p>` : ""}
+  <div class="mk-msg" id="f-m"></div><button class="btn" type="submit" id="f-go">نشر الإعلان</button></form>`);
+    let files = [];
+    const fi = ov.querySelector("#f-im");
+    fi.onchange = () => {
+      files = [...fi.files].slice(0, 4);
+      ov.querySelector("#f-prev").innerHTML = files
+        .map((f) => `<img src="${URL.createObjectURL(f)}" alt="">`)
+        .join("");
+    };
+    ov.querySelector("#mk-f").onsubmit = async (e) => {
+      e.preventDefault();
+      const m = ov.querySelector("#f-m"),
+        btn = ov.querySelector("#f-go");
+      const v = (id) => ov.querySelector(id).value.trim();
+      if (!files.length) {
+        m.textContent = "لازم تحط صورة وحدة على الأقل.";
+        return;
+      }
+      btn.disabled = true;
+      m.textContent = "جارٍ رفع الصور…";
+      try {
+        const urls = [];
+        for (const [n, f] of files.entries()) {
+          const du = await shrinkImage(f, 1400);
+          const blob = await (await fetch(du)).blob();
+          const path = `${user.id}/${Date.now().toString(36)}${n}${Math.random().toString(36).slice(2, 6)}.jpg`;
+          const up = await sb.storage
+            .from("market")
+            .upload(path, blob, { contentType: "image/jpeg", upsert: false });
+          if (up.error) throw up.error;
+          urls.push(sb.storage.from("market").getPublicUrl(path).data.publicUrl);
+        }
+        const row = {
+          user_id: user.id,
+          title: v("#f-t"),
+          country: v("#f-c"),
+          price: +v("#f-p"),
+          currency: "SYP",
+          cond: v("#f-cd"),
+          descr: v("#f-d") || null,
+          images: urls,
+          stamp_id: pre.stamp_id || null,
+        };
+        const { error } = await sb.from("listings").insert(row);
+        if (error) throw error;
+        close();
+        toast("انتشر الإعلان");
+        mkLoadForSale();
+        if (location.hash === "#market") showMarket();
+        else go("market");
+      } catch (err) {
+        console.error(err);
+        btn.disabled = false;
+        m.textContent = "تعذّر النشر. تأكد من الاتصال وحاول مرة تانية.";
+      }
+    };
+  }
+  window.mkSellStamp = function (s) {
+    mkForm({
+      stamp_id: s.id,
+      country: "سوريا",
+      title: (M.groups[s.g].t + " – " + (s.v || "")).slice(0, 120),
+    });
+  };
+  async function mkMine() {
+    const { data, error } = await sb
+      .from("listings")
+      .select("id,title,price,status,images,created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+    const { ov } = mkOverlay(
+      `<div class="cmp-h"><h2>إعلاناتي</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div><div class="mk-list">${error ? '<p class="empty">تعذّر التحميل.</p>' : data.length ? data.map((r) => `<div class="mk-li" data-id="${esc(r.id)}"><img src="${esc(mkSafeUrl(r.images[0]))}" alt=""><div><b>${esc(r.title)}</b><small class="num">${esc(mkFmt(r.price))} · ${r.status === "sold" ? "مباع" : "معروض"}</small></div><button class="vbtn" data-a="${r.status === "sold" ? "active" : "sold"}">${r.status === "sold" ? "رجّعه معروض" : "انباع"}</button><button class="vbtn del" data-a="del">حذف</button></div>`).join("") : '<p class="empty">لسا ما نزّلت إعلانات.</p>'}</div>`,
+    );
+    ov.querySelectorAll(".mk-li [data-a]").forEach(
+      (b) =>
+        (b.onclick = async () => {
+          const id = b.closest(".mk-li").dataset.id,
+            a = b.dataset.a;
+          b.disabled = true;
+          if (a === "del") {
+            if (!window.confirm("حذف الإعلان نهائياً؟")) {
+              b.disabled = false;
+              return;
+            }
+            await sb.from("listings").delete().eq("id", id);
+          } else
+            await sb
+              .from("listings")
+              .update({ status: a, updated_at: new Date().toISOString() })
+              .eq("id", id);
+          mkLoadForSale();
+          mkMine();
+          if (location.hash === "#market") showMarket();
+        }),
+    );
+  }
+  async function mkAdmin() {
+    const { data, error } = await sb.from("dealers").select("*").order("created_at", { ascending: false });
+    const ST = { pending: "ناطر موافقة", approved: "موافق عليه", blocked: "موقوف" };
+    const { ov } = mkOverlay(
+      `<div class="cmp-h"><h2>طلبات التجار</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div><div class="mk-list">${error ? '<p class="empty">تعذّر التحميل. شغّل ملف market-setup.sql بـ Supabase أول.</p>' : data.length ? data.map((d) => `<div class="mk-li" data-u="${esc(d.user_id)}"><div><b>${esc(d.name)}</b><small><bdi dir="ltr">${esc(d.phone)}</bdi>${d.city ? " · " + esc(d.city) : ""} · ${ST[d.status]}</small></div>${d.status !== "approved" ? '<button class="vbtn on" data-s="approved">موافقة</button>' : ""}${d.status !== "blocked" ? '<button class="vbtn del" data-s="blocked">إيقاف</button>' : ""}</div>`).join("") : '<p class="empty">ما في طلبات.</p>'}</div>`,
+    );
+    ov.querySelectorAll(".mk-li [data-s]").forEach(
+      (b) =>
+        (b.onclick = async () => {
+          b.disabled = true;
+          const { error } = await sb
+            .from("dealers")
+            .update({ status: b.dataset.s })
+            .eq("user_id", b.closest(".mk-li").dataset.u);
+          if (error) toast("تعذّر التعديل");
+          mkAdmin();
+        }),
+    );
+  }
+  async function mkSide(s) {
+    const side = $("#lb-side");
+    if (!side || editing) return;
+    side.querySelector(".mkside")?.remove();
+    const d = document.createElement("div");
+    d.className = "mkside";
+    side.appendChild(d);
+    let html = "";
+    if (user && sb) {
+      const on = WATCH.has(s.id);
+      html += `<button class="vbtn${on ? " on" : ""}" id="mk-watch" aria-pressed="${on}">${on ? "🔔 رح نبّهك لما ينعرض للبيع" : "🔔 نبّهني لما ينعرض للبيع"}</button>`;
+    }
+    if (dealerMe && dealerMe.status === "approved")
+      html += `<button class="vbtn" id="mk-sell">اعرض هالطابع للبيع</button>`;
+    d.innerHTML = html;
+    if ($("#mk-watch"))
+      $("#mk-watch").onclick = async (e) => {
+        const b = e.currentTarget,
+          on = WATCH.has(s.id);
+        b.disabled = true;
+        const r = on
+          ? await sb.from("watches").delete().eq("user_id", user.id).eq("stamp_id", s.id)
+          : await sb.from("watches").insert({ user_id: user.id, stamp_id: s.id });
+        b.disabled = false;
+        if (r.error) {
+          toast("تعذّر الحفظ");
+          return;
+        }
+        if (on) WATCH.delete(s.id);
+        else WATCH.add(s.id);
+        mkSide(s);
+      };
+    if ($("#mk-sell")) $("#mk-sell").onclick = () => window.mkSellStamp(s);
+    if (!FORSALE.has(s.id) || !sb) return;
+    const { data } = await sb
+      .from("listings")
+      .select("id,title,price,cond,stamp_id,dealers(name,phone,whatsapp,city)")
+      .eq("stamp_id", s.id)
+      .eq("status", "active")
+      .limit(10);
+    if (!data || !data.length || !d.isConnected) return;
+    d.insertAdjacentHTML(
+      "afterbegin",
+      `<h4>معروض للبيع</h4>${data.map((r) => `<div class="mk-offer"><div><b class="num">${esc(mkFmt(r.price))}</b><small>${MK_CONDS[r.cond] || ""} · ${esc((r.dealers || {}).name || "")}</small></div>${mkContact(r)}</div>`).join("")}`,
+    );
+  }
+  {
+    const _as = window.albSide;
+    window.albSide = function (s) {
+      try {
+        _as && _as(s);
+      } catch (e) {}
+      mkSide(s);
+    };
+    const _ap = window.albPost;
+    window.albPost = function (el) {
+      try {
+        _ap && _ap(el);
+      } catch (e) {}
+      mkDeco(el);
+    };
+  }
 })();
 
 /* ===== تحرير مبسّط: اضغط الطابع لتعديله، و«⋯ خيارات» للمجموعة، ونقل بالبحث ===== */
