@@ -3068,6 +3068,13 @@ footer .wrap {
 }
 
 /* ===== batch 5 ===== */
+body:not(.tx-on) #body .grp > .gm,
+body:not(.tx-on) #body .grp > .ginfo {
+  display: none;
+}
+body:not(.tx-on) #body > .grp > .grid {
+  margin-top: 10px;
+}
 .seg[hidden] {
   display: none;
 }

@@ -2135,10 +2135,102 @@
     .map(([k, n]) => `<option value="${k}">${n}</option>`)
     .join("")}</select></label></div>
   <label>وصف (اختياري)<textarea id="f-d" maxlength="1000" rows="3"></textarea></label>
-  ${pre.stamp_id ? `<p class="mk-hint">الإعلان مربوط بطابع من الكتالوج، فبتطلع عليه علامة «للبيع».</p>` : ""}
+  <div class="mk-pick"><label for="f-sq">الطابع من الكتالوج (لطوابع سوريا، اختياري)</label><div id="f-chosen"></div>
+    <input id="f-sq" type="search" autocomplete="off" placeholder="ابحث باسم الطابع أو قيمته أو رقم سكوت…"><div class="mk-res" id="f-res" hidden></div>
+    <p class="mk-hint">إذا حددت الطابع بتطلع عليه علامة «للبيع» بالكتالوج، واللي ضاغطين «نبّهني» عليه بيوصلهن تنبيه.</p></div>
   <div class="mk-msg" id="f-m"></div><button class="btn" type="submit" id="f-go">نشر الإعلان</button></form>`);
     let files = [];
     const fi = ov.querySelector("#f-im");
+    const chosen = ov.querySelector("#f-chosen"),
+      sq = ov.querySelector("#f-sq"),
+      res = ov.querySelector("#f-res");
+    const thumbHTML = (s) => {
+      const u = thumbFor(s);
+      return u ? `<img src="${u}" alt="">` : "";
+    };
+    const showChosen = () => {
+      const s = pre.stamp_id && M.stamps.find((x) => x.id === pre.stamp_id);
+      if (!s) {
+        chosen.innerHTML = "";
+        sq.hidden = false;
+        return;
+      }
+      sq.hidden = true;
+      res.hidden = true;
+      chosen.innerHTML = `<div class="mk-sel"><span class="mk-st" data-k="${s.k}">${thumbHTML(s)}</span><div><b>${esc(s.v || "—")}</b><small>${esc(M.groups[s.g].t)}${s.ly ? " · " + esc(String(s.ly)) : ""}${s.cn && s.cn.Scott ? " · سكوت " + esc(s.cn.Scott) : ""}</small></div><button type="button" class="vbtn" id="f-unpick">تغيير</button></div>`;
+      if (Number.isInteger(s.t))
+        loadPack("t" + s.t).then(() => {
+          const el = chosen.querySelector(".mk-st");
+          if (el) el.innerHTML = thumbHTML(s);
+        });
+      chosen.querySelector("#f-unpick").onclick = () => {
+        pre.stamp_id = null;
+        showChosen();
+        sq.value = "";
+        sq.focus();
+      };
+    };
+    let st = 0;
+    sq.oninput = () => {
+      clearTimeout(st);
+      st = setTimeout(() => {
+        const ws = norm(sq.value).split(/\s+/).filter(Boolean);
+        if (!ws.length) {
+          res.hidden = true;
+          return;
+        }
+        const L = [];
+        for (const s of M.stamps) {
+          if (s.hidden || !M.catBy[s.cat]) continue;
+          const h =
+            (s.n || "") +
+            " " +
+            norm(s.v) +
+            " " +
+            norm(M.groups[s.g].t) +
+            " " +
+            Object.values(s.cn || {})
+              .join(" ")
+              .toLowerCase();
+          if (ws.every((w) => h.includes(w))) {
+            L.push(s);
+            if (L.length >= 30) break;
+          }
+        }
+        res.hidden = false;
+        res.innerHTML = L.length
+          ? L.map(
+              (s) =>
+                `<button type="button" data-k="${s.k}"><span class="mk-st">${thumbHTML(s)}</span><span><b>${esc(s.v || "—")}</b><small>${esc(M.groups[s.g].t)}${s.ly ? " · " + esc(String(s.ly)) : ""}${s.cn && s.cn.Scott ? " · سكوت " + esc(s.cn.Scott) : ""}</small></span></button>`,
+            ).join("")
+          : '<p class="mk-hint" style="padding:10px">ما لقيت طابع بهالاسم.</p>';
+        const need = [...new Set(L.filter((s) => Number.isInteger(s.t) && !thumbFor(s)).map((s) => s.t))];
+        need.forEach((t) =>
+          loadPack("t" + t).then(() =>
+            res.querySelectorAll("button[data-k]").forEach((b) => {
+              const s = M.stamps[+b.dataset.k];
+              if (s.t === t) {
+                const el = b.querySelector(".mk-st");
+                if (el && !el.innerHTML) el.innerHTML = thumbHTML(s);
+              }
+            }),
+          ),
+        );
+        res.querySelectorAll("button[data-k]").forEach(
+          (b) =>
+            (b.onclick = () => {
+              const s = M.stamps[+b.dataset.k];
+              pre.stamp_id = s.id;
+              const c = ov.querySelector("#f-c"),
+                ti = ov.querySelector("#f-t");
+              if (!c.value.trim()) c.value = "سوريا";
+              if (!ti.value.trim()) ti.value = (M.groups[s.g].t + " – " + (s.v || "")).slice(0, 120);
+              showChosen();
+            }),
+        );
+      }, 160);
+    };
+    showChosen();
     fi.onchange = () => {
       files = [...fi.files].slice(0, 4);
       ov.querySelector("#f-prev").innerHTML = files

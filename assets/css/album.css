@@ -2406,3 +2406,68 @@ body:has(#selbar) .utoast {
   border-color: var(--gold);
   color: #fff;
 }
+
+.mk-pick {
+  display: grid;
+  gap: 6px;
+}
+.mk-pick > label {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.mk-res {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-height: 280px;
+  overflow: auto;
+  background: var(--surface);
+}
+.mk-res button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  padding: 6px 10px;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.mk-res button:hover {
+  background: var(--sunk);
+}
+.mk-res small,
+.mk-sel small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.mk-st {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: var(--sunk);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.mk-st img {
+  max-width: 42px;
+  max-height: 42px;
+}
+.mk-sel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.mk-sel > div {
+  flex: 1;
+}

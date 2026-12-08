@@ -3123,7 +3123,6 @@ function showHome(anchor) {
         <div><b class="num">${M.stamps.filter((s) => !s.hidden && (s.img || Number.isInteger(s.i))).length.toLocaleString("en")}</b><span>طابع مصوّر</span></div>
         <div><b class="num">${M.books.filter((b) => b.cnt).length}</b><span>كتالوج</span></div>
         <div><b class="num"><bdi dir="ltr">${Math.min(...years)}–${Math.max(...years)}</bdi></b><span>الفترة</span></div></div></section>
-      ${homeRecent()}
       <section class="sec" id="sections">
         <div class="sec-h"><h2>الكتالوجات</h2></div>
         <div class="cards books kinds">${KORDER.map(kindCard).join("")}${editing ? '<button class="card addcat" id="addkind"><span class="plus">＋</span>إضافة تصنيف جديد</button>' : ""}</div></section>
