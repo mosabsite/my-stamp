@@ -164,6 +164,7 @@
     });
     loadCloudEdits();
     mkLoadForSale();
+    trkFlush();
     sb.auth.onAuthStateChange((ev, session) => {
       const u = session ? session.user : null;
       if ((u && u.id) !== (user && user.id)) setUser(u);
@@ -1374,6 +1375,7 @@
       .forEach((x) => (x.onclick = () => go(x.dataset.h)));
     adminPanel();
     privPanel();
+    statsPanel();
   };
   async function privPanel() {
     const wrap = $("#app .admpg");
@@ -1793,6 +1795,13 @@
   /* ===== سوق الطوابع: إعلانات التجار + علامة «للبيع» + «نبّهني» ===== */
   const MK_CONDS = { M: "جديد", H: "جديد بأثر مفصلة", U: "مستعمل", X: "مختلط" };
   const MK_CUR = "ليرة سورية جديدة";
+  const MK_TERMS = `<details class="mk-terms"><summary>شروط السوق</summary><ul>
+<li>الموقع مكان لعرض الطوابع بس. ما بيستلم أي مبلغ، وما بيضمن الطوابع ولا التاجر، والبيع والدفع والتوصيل بين الشاري والتاجر مباشرة.</li>
+<li>التاجر مسؤول عن صحة الصور والوصف والسعر، ولازم تكون الصور للقطعة نفسها اللي عم يبيعها.</li>
+<li>ممنوع عرض طوابع مزوّرة أو مقلّدة إلا إذا انكتب بوضوح إنها نسخة.</li>
+<li>إدارة الموقع بيحقلها تحذف أي إعلان أو توقف أي تاجر بدون إنذار.</li>
+<li>نصيحة للشاري: شوف الطابع أو اطلب صور إضافية قبل ما تدفع، وإذا شفت إعلان مشبوه اضغط «إبلاغ».</li></ul></details>`;
+
   const MK_COUNTRIES = [
     "سوريا",
     "لبنان",
@@ -1916,7 +1925,7 @@
     $("#app").innerHTML = `<div class="wrap mk">
     <div class="crumbs"><button data-h="">الرئيسية</button><span>/</span><span>سوق الطوابع</span></div>
     <div class="phead"><div><h1>سوق الطوابع</h1><p>طوابع ومجموعات معروضة للبيع من تجار وافق عليهم الموقع. التواصل والدفع بينك وبين التاجر مباشرة، والموقع ما بيستلم أي مبلغ.</p></div></div>
-    <div id="mk-me" class="mk-me"></div>
+    <div id="mk-me" class="mk-me"></div>${MK_TERMS}
     <div class="mk-bar"><label class="vf"><input id="mk-q" type="search" placeholder="ابحث بالعنوان أو الوصف…" value="${esc(MKF.q)}" aria-label="بحث في الإعلانات"></label>
       <select id="mk-c" aria-label="البلد"><option value="">كل البلدان</option></select>
       <select id="mk-cond" aria-label="الحالة"><option value="">كل الحالات</option>${Object.entries(MK_CONDS)
@@ -2042,7 +2051,17 @@
       mkOverlay(`<div class="cmp-h"><h2>${esc(r.title)}</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div>
     <div class="mk-dt"><div class="mk-gal"><div class="mk-main">${ims[0] ? `<img src="${esc(ims[0])}" alt="">` : ""}</div>${ims.length > 1 ? `<div class="mk-th">${ims.map((u, n) => `<button data-i="${n}" class="${n ? "" : "on"}"><img src="${esc(u)}" alt=""></button>`).join("")}</div>` : ""}</div>
     <div class="mk-info"><div class="mk-p num">${esc(mkFmt(r.price))}</div><dl><dt>البلد</dt><dd>${esc(r.country)}</dd><dt>الحالة</dt><dd>${MK_CONDS[r.cond] || ""}</dd><dt>التاجر</dt><dd>${esc(d.name || "")}${d.city ? " · " + esc(d.city) : ""}</dd><dt>تاريخ النشر</dt><dd><bdi dir="ltr">${esc(String(r.created_at).slice(0, 10))}</bdi></dd></dl>
-    ${r.descr ? `<p class="mk-desc">${esc(r.descr)}</p>` : ""}${mkContact(r)}${r.stamp_id && M.stamps.some((s) => s.id === r.stamp_id) ? `<button class="vbtn" id="mk-open-st">افتح الطابع بالكتالوج</button>` : ""}</div></div>`);
+    ${r.descr ? `<p class="mk-desc">${esc(r.descr)}</p>` : ""}${mkContact(r)}${r.stamp_id && M.stamps.some((s) => s.id === r.stamp_id) ? `<button class="vbtn" id="mk-open-st">افتح الطابع بالكتالوج</button>` : ""}
+    <div class="mk-rep"><a class="vbtn" href="${waLink("إبلاغ عن إعلان بسوق الطوابع: «" + r.title + "» (رقم " + r.id + ")")}" target="_blank" rel="noopener">إبلاغ عن الإعلان</a>${plan && plan.admin ? '<button class="vbtn del" id="mk-adel">حذف الإعلان (مدير)</button>' : ""}</div></div></div>`);
+    const ad = ov.querySelector("#mk-adel");
+    if (ad)
+      ad.onclick = async () => {
+        if (!window.confirm("حذف هذا الإعلان نهائياً؟")) return;
+        ad.disabled = true;
+        await mkDelListing(r);
+        ov.hidden = true;
+        showMarket();
+      };
     ov.querySelectorAll(".mk-th [data-i]").forEach(
       (b) =>
         (b.onclick = () => {
@@ -2094,7 +2113,7 @@
       mkOverlay(`<div class="cmp-h"><h2>طلب حساب تاجر</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div>
   <form class="mk-form" id="mk-rf"><label>اسم المحل أو التاجر<input id="rf-n" required maxlength="80"></label><label>رقم التلفون<input id="rf-p" required inputmode="tel" placeholder="09xxxxxxxx" dir="ltr"></label>
   <label>رقم الواتساب (إذا غير رقم التلفون)<input id="rf-w" inputmode="tel" dir="ltr"></label><label>المدينة<input id="rf-c" maxlength="60"></label>
-  <p class="mk-hint">رقمك بيظهر للناس على إعلاناتك ليتواصلوا معك.</p><div class="mk-msg" id="rf-m"></div><button class="btn" type="submit">إرسال الطلب</button></form>`);
+  <p class="mk-hint">رقمك بيظهر للناس على إعلاناتك ليتواصلوا معك.</p>${MK_TERMS}<label class="chk"><input id="rf-ok" type="checkbox" required> قرأت شروط السوق وموافق عليها</label><div class="mk-msg" id="rf-m"></div><button class="btn" type="submit">إرسال الطلب</button></form>`);
     ov.querySelector("#mk-rf").onsubmit = async (e) => {
       e.preventDefault();
       const v = (id) => ov.querySelector(id).value.trim();
@@ -2292,6 +2311,32 @@
       title: (M.groups[s.g].t + " – " + (s.v || "")).slice(0, 120),
     });
   };
+  async function mkDelListing(r) {
+    const paths = (r.images || [])
+      .map((u) => {
+        const i = String(u).indexOf("/market/");
+        return i >= 0
+          ? decodeURIComponent(
+              String(u)
+                .slice(i + 8)
+                .split("?")[0],
+            )
+          : null;
+      })
+      .filter(Boolean);
+    const { error } = await sb.from("listings").delete().eq("id", r.id);
+    if (error) {
+      toast("تعذّر الحذف");
+      return false;
+    }
+    if (paths.length) {
+      try {
+        await sb.storage.from("market").remove(paths);
+      } catch (e) {}
+    }
+    mkLoadForSale();
+    return true;
+  }
   async function mkMine() {
     const { data, error } = await sb
       .from("listings")
@@ -2312,7 +2357,7 @@
               b.disabled = false;
               return;
             }
-            await sb.from("listings").delete().eq("id", id);
+            await mkDelListing(data.find((x) => x.id === id));
           } else
             await sb
               .from("listings")
@@ -2404,6 +2449,121 @@
       } catch (e) {}
       mkDeco(el);
     };
+  }
+
+  /* ===== عداد الزوار ===== */
+  let trkQ = [],
+    trkLast = "";
+  function trkPath() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    let m;
+    if (!h) return "home";
+    if (h === "sections" || h === "info" || h === "market" || h === "album" || h === "search") return h;
+    if ((m = h.match(/^b(\d+)$/))) return "book:" + m[1];
+    if ((m = h.match(/^c(\d+)/))) return "cat:" + m[1];
+    if (/^s-/.test(h)) return "stamp";
+    if ((m = h.match(/^k-(\w+)$/))) return "kind:" + m[1].slice(0, 20);
+    return "";
+  }
+  function trkSend(p) {
+    if (!p) return;
+    if (!sb) {
+      trkQ.push(p);
+      return;
+    }
+    sb.rpc("track", { p }).then(
+      () => {},
+      () => {},
+    );
+  }
+  function trk() {
+    if (plan && plan.admin) return;
+    const p = trkPath();
+    if (!p || p === trkLast) return;
+    trkLast = p;
+    let first = false;
+    try {
+      if (!sessionStorage.getItem("syr-v")) {
+        sessionStorage.setItem("syr-v", "1");
+        first = true;
+      }
+    } catch (e) {}
+    if (first) trkSend("visit");
+    trkSend(p);
+  }
+  function trkFlush() {
+    if (sb && trkQ.length) {
+      const q = trkQ;
+      trkQ = [];
+      q.forEach(trkSend);
+    }
+  }
+  {
+    const _aa = window.albAfter;
+    window.albAfter = function () {
+      try {
+        _aa && _aa();
+      } catch (e) {}
+      try {
+        trk();
+      } catch (e) {}
+    };
+  }
+  async function statsPanel() {
+    const wrap = $("#app .admpg");
+    if (!wrap || !sb) return;
+    let box = $("#al-stats");
+    if (!box) {
+      box = document.createElement("section");
+      box.className = "admin";
+      box.id = "al-stats";
+      wrap.insertBefore(box, wrap.querySelector("#al-admin"));
+    }
+    box.innerHTML = '<h2>الزوار</h2><p class="note">جارٍ التحميل…</p>';
+    const since = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10);
+    const { data, error } = await sb.from("page_views").select("day,path,n").gte("day", since).limit(5000);
+    if (error) {
+      box.innerHTML =
+        '<h2>الزوار</h2><p class="note">شغّل ملف market-setup.sql بـ Supabase ليشتغل عداد الزوار.</p>';
+      return;
+    }
+    const days = [];
+    for (let i = 29; i >= 0; i--) days.push(new Date(Date.now() - i * 864e5).toISOString().slice(0, 10));
+    const vis = new Map(days.map((d) => [d, 0])),
+      pages = new Map();
+    let tv = 0,
+      tp = 0;
+    data.forEach((r) => {
+      if (r.path === "visit") {
+        vis.set(r.day, (vis.get(r.day) || 0) + r.n);
+        tv += r.n;
+      } else {
+        pages.set(r.path, (pages.get(r.path) || 0) + r.n);
+        tp += r.n;
+      }
+    });
+    const mx = Math.max(1, ...vis.values());
+    const nm = (p) => {
+      const [k, v] = p.split(":");
+      if (k === "book") return (M.bookBy[+v] || {}).n || p;
+      if (k === "cat") return (M.catBy[+v] || {}).n || p;
+      return (
+        {
+          home: "الرئيسية",
+          sections: "الكتالوجات",
+          info: "عن الكتالوج",
+          market: "السوق",
+          album: "ألبومي",
+          search: "البحث",
+          stamp: "روابط الطوابع",
+        }[k] || p
+      );
+    };
+    const top = [...pages.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12);
+    box.innerHTML = `<h2>الزوار</h2><p class="note">آخر 30 يوم: <b class="num">${tv.toLocaleString("en")}</b> زيارة و<b class="num">${tp.toLocaleString("en")}</b> صفحة. العداد ما بيحفظ أي معلومة عن الزائر، وزياراتك انت كمدير ما بتنحسب.</p>
+    <div class="stv" role="img" aria-label="الزيارات اليومية">${days.map((d) => `<span title="${d}: ${vis.get(d)}"><i style="height:${Math.round((vis.get(d) / mx) * 100)}%"></i></span>`).join("")}</div>
+    <div class="stv-x"><span>${days[0].slice(5)}</span><span>اليوم</span></div>
+    <h3>أكتر الصفحات زيارة</h3><ol class="stp">${top.map(([p, n]) => `<li><span>${esc(nm(p))}</span><b class="num">${n.toLocaleString("en")}</b></li>`).join("") || "<li>لسا ما في بيانات</li>"}</ol>`;
   }
 })();
 

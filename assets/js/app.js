@@ -134,6 +134,9 @@ function boot(j) {
     if (c.b == null) c.b = 0;
   });
   DEFB = (M.baseBooks.find((b) => b.key === "fis") || M.baseBooks[0]).i;
+  M.cats.forEach((c) => {
+    if (c.cover && !/^(data:|https?:|blob:|\/)/.test(c.cover)) c.cover = DD() + c.cover;
+  });
   M.baseCats = M.cats.slice();
   M.baseGroups = M.groups.slice();
   M.stamps.forEach((s, k) => {
@@ -176,6 +179,7 @@ function applyEdits() {
   ED.stamps = ED.stamps || {};
   ED.imgs = ED.imgs || {};
   ED.ximgs = ED.ximgs || {};
+  ED.covers = ED.covers || {};
   ED.cnx = ED.cnx || {};
   ED.cix = ED.cix || {};
   ED.order = ED.order || {};
@@ -517,6 +521,18 @@ function applyEdits() {
     }
   });
   M.cats.forEach((c) => {
+    c.coverSet = false;
+    const x = ED.covers[catRef(c)];
+    if (x && x.sid) {
+      const st = M.stamps.find((s) => s.id === x.sid && !s.hidden && (s.img || Number.isInteger(s.t)));
+      if (st) {
+        c.cover = "";
+        c.coverK = st.k;
+        c.coverSet = true;
+      }
+    }
+  });
+  M.cats.forEach((c) => {
     const pr = c.custom ? (ED.cats[c.eid] || {}).parent : (ED.catmeta[c.i] || {}).parent;
     c.parent = catIByRef(pr);
     if (c.parent === c.i) c.parent = null;
@@ -746,6 +762,13 @@ async function initEditing() {
         (await dbh.collection("ximgs").get()).docs.forEach((d) => {
           const x = d.data();
           if (x && x.sid && Array.isArray(x.imgs)) E.ximgs[x.sid] = x.imgs;
+        });
+      } catch (e) {}
+      try {
+        E.covers = E.covers || {};
+        (await dbh.collection("covers").get()).docs.forEach((d) => {
+          const x = d.data();
+          if (x && x.ref && x.sid) E.covers[x.ref] = { sid: x.sid };
         });
       } catch (e) {}
       for (const cn of ["kinds", "books"])
@@ -2018,7 +2041,7 @@ $("#eexport").onclick = async () => {
 const loadMeta = () =>
   loadScript(DD() + "edits.js")
     .catch(() => {})
-    .then(() => loadScript(DD() + "meta.js?v=30"))
+    .then(() => loadScript(DD() + "meta.js?v=31"))
     .then(() => {
       if (!window.__META) throw 0;
       return window.__META;
@@ -2843,6 +2866,71 @@ const POP = new Uint8Array(256).map((_, i) => {
   }
   return n;
 });
+function packFeat(f) {
+  const u = new Uint8Array(36);
+  u[0] = f.ar;
+  f.bits.forEach((v, i) => {
+    if (v) u[1 + (i >> 3)] |= 128 >> (i & 7);
+  });
+  f.col.forEach((v, i) => (u[9 + i] = Math.max(0, Math.min(255, Math.round(v)))));
+  return u;
+}
+const CLF = new Map();
+const CLK = "syr-imgf-cloud";
+try {
+  const o = JSON.parse(localStorage.getItem(CLK) || "{}");
+  for (const [u, b] of Object.entries(o)) {
+    const r = atob(b),
+      a = new Uint8Array(36);
+    for (let i = 0; i < 36; i++) a[i] = r.charCodeAt(i);
+    CLF.set(u, a);
+  }
+} catch (e) {}
+function clSave() {
+  try {
+    const o = {};
+    CLF.forEach((a, u) => {
+      o[u] = btoa(String.fromCharCode(...a));
+    });
+    localStorage.setItem(CLK, JSON.stringify(o));
+  } catch (e) {}
+}
+function cloudList() {
+  return M.stamps.filter((s) => !s.hidden && s.img && /^https?:/.test(s.img));
+}
+async function indexCloud(onp) {
+  const L = cloudList().filter((s) => !CLF.has(s.img));
+  let done = 0;
+  const one = (s) =>
+    new Promise((ok) => {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onload = () => {
+        try {
+          const cv = document.createElement("canvas");
+          const k = Math.min(1, 400 / Math.max(im.naturalWidth, im.naturalHeight));
+          cv.width = Math.max(1, Math.round(im.naturalWidth * k));
+          cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+          cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+          CLF.set(s.img, packFeat(featOf(cv, trimCanvas(cv), 0)));
+        } catch (e) {}
+        ok();
+      };
+      im.onerror = () => ok();
+      im.src = s.img;
+    });
+  const q = L.slice();
+  await Promise.all(
+    [0, 1, 2, 3].map(async () => {
+      while (q.length) {
+        await one(q.shift());
+        done++;
+        onp && onp(done, L.length);
+      }
+    }),
+  );
+  if (L.length) clSave();
+}
 function imgMatch(src) {
   const W = src.naturalWidth || src.width,
     H = src.naturalHeight || src.height;
@@ -2859,41 +2947,47 @@ function imgMatch(src) {
     ];
   const Q = [];
   boxes.forEach((b) => {
-    for (let r = 0; r < 4; r++) {
-      const f = featOf(cv, b, r);
-      const hb = new Uint8Array(8);
-      f.bits.forEach((v, i) => {
-        if (v) hb[i >> 3] |= 128 >> (i & 7);
-      });
-      Q.push({ ar: f.ar, hb, col: f.col });
-    }
+    for (let r = 0; r < 4; r++) Q.push(packFeat(featOf(cv, b, r)));
   });
-  const { B, n, ids } = IMGF,
-    best = new Float32Array(n).fill(9);
-  for (let i = 0; i < n; i++) {
-    const o = i * 36;
+  const score = (B, o) => {
+    let m = 9;
     for (const q of Q) {
       let h = 0;
-      for (let j = 0; j < 8; j++) h += POP[B[o + 1 + j] ^ q.hb[j]];
+      for (let j = 0; j < 8; j++) h += POP[B[o + 1 + j] ^ q[1 + j]];
       let cd = 0;
-      for (let j = 0; j < 27; j++) cd += Math.abs(B[o + 9 + j] - q.col[j]);
-      const ad = Math.abs(Math.log((B[o] || 1) / (q.ar || 1)));
+      for (let j = 0; j < 27; j++) cd += Math.abs(B[o + 9 + j] - q[9 + j]);
+      const ad = Math.abs(Math.log((B[o] || 1) / (q[0] || 1)));
       const sc =
         (h / 64) * (window.__IW || 0.25) +
         (cd / 27 / 255) * 1.6 * (window.__CW || 0.7) +
         Math.min(1, ad) * 0.1;
-      if (sc < best[i]) best[i] = sc;
+      if (sc < m) m = sc;
     }
-  }
+    return m;
+  };
   const byId = new Map();
   M.stamps.forEach((s) => {
     if (!s.hidden && !byId.has(s.id)) byId.set(s.id, s);
   });
-  return [...best.keys()]
-    .filter((i) => byId.has(ids[i]))
-    .sort((a, b) => best[a] - best[b])
+  const best = new Map();
+  if (IMGF) {
+    const { B, n, ids } = IMGF;
+    for (let i = 0; i < n; i++) {
+      const s = byId.get(ids[i]);
+      if (!s || (s.img && /^https?:/.test(s.img) && CLF.has(s.img))) continue;
+      best.set(s.id, score(B, i * 36));
+    }
+  }
+  cloudList().forEach((s) => {
+    const a = CLF.get(s.img);
+    if (!a) return;
+    const v = score(a, 0);
+    if (!best.has(s.id) || v < best.get(s.id)) best.set(s.id, v);
+  });
+  return [...best.entries()]
+    .sort((a, b) => a[1] - b[1])
     .slice(0, 24)
-    .map((i) => ({ s: byId.get(ids[i]), sc: best[i] }));
+    .map(([id, sc]) => ({ s: byId.get(id), sc }));
 }
 function openImgSearch() {
   let ov = document.getElementById("imgsov");
@@ -2906,7 +3000,7 @@ function openImgSearch() {
   ov.innerHTML = `<div class="cmp-box imgs-box" role="dialog" aria-label="البحث بالصورة"><div class="cmp-h"><h2>ابحث بصورة الطابع</h2><button class="ic" data-x aria-label="إغلاق">✕</button></div>
     <div class="imgs-in"><label class="imgs-drop" id="imgs-drop"><input type="file" accept="image/*" id="imgs-f" hidden><span class="imgs-pv" id="imgs-pv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><b>صوّر الطابع أو اختار صورة</b><small>صوّرو من فوق عخلفية فاتحة، وخلّي الطابع يعبّي الصورة</small></span></label>
     <div class="imgs-r"><p class="imgs-st" id="imgs-st">بعد ما تختار الصورة بتطلع هون أقرب الطوابع إلها من الكتالوج.</p><div class="imgs-g" id="imgs-g"></div></div></div>
-    <p class="cmp-n">البحث بالصورة تجريبي: بيقارن الشكل والألوان، فشوف أول كم نتيجة. بيشتغل على الطوابع اللي إلها صور بالكتالوج.</p></div>`;
+    <p class="cmp-n">البحث بالصورة تجريبي: بيقارن الشكل والألوان، فشوف أول كم نتيجة. بيشمل صور الكتالوج والصور المضافة من المحرّر.</p></div>`;
   ov.hidden = false;
   const close = () => {
     ov.hidden = true;
@@ -2943,6 +3037,12 @@ function openImgSearch() {
     try {
       await loadImgFeat();
       if (!IMGF) throw new Error("feat");
+      const nc = cloudList().filter((s) => !CLF.has(s.img)).length;
+      if (nc) {
+        await indexCloud((d, t) => {
+          st.textContent = `عم جهّز صور المحرّر للبحث… ${d} من ${t}`;
+        });
+      }
       const im = new Image();
       await new Promise((ok, bad) => {
         im.onload = ok;
@@ -2954,16 +3054,17 @@ function openImgSearch() {
       st.textContent = "أقرب الطوابع لصورتك (الأقرب أول):";
       g.innerHTML = R.map(
         ({ s }) =>
-          `<button class="imgs-it" data-k="${s.k}"><span class="ph load" data-p="${s.t}"></span><b>${esc(s.v) || "—"}</b><small>${esc(M.groups[s.g].t)}${s.ly ? " · " + yl(s.ly) : ""}</small></button>`,
+          `<button class="imgs-it" data-k="${s.k}">${s.img ? `<span class="ph"><img src="${s.img}" alt=""></span>` : `<span class="ph load" data-p="${s.t}"></span>`}<b>${esc(s.v) || "—"}</b><small>${esc(M.groups[s.g].t)}${s.ly ? " · " + yl(s.ly) : ""}</small></button>`,
       ).join("");
       g.querySelectorAll(".imgs-it").forEach((b) => {
         const ph = b.querySelector(".ph");
-        loadPack("t" + ph.dataset.p).then(() => {
-          const s = M.stamps[+b.dataset.k],
-            src = thumbFor(s);
-          ph.classList.remove("load");
-          if (src) ph.innerHTML = `<img src="${src}" alt="">`;
-        });
+        if (ph.classList.contains("load"))
+          loadPack("t" + ph.dataset.p).then(() => {
+            const s = M.stamps[+b.dataset.k],
+              src = thumbFor(s);
+            ph.classList.remove("load");
+            if (src) ph.innerHTML = `<img src="${src}" alt="">`;
+          });
         b.onclick = () => {
           close();
           openLB(
@@ -2990,6 +3091,57 @@ document.addEventListener("click", (e) => {
   e.stopPropagation();
   openImgSearch();
 });
+
+/* ===== choose card cover ===== */
+function coverChain(s) {
+  const out = [];
+  let c = M.catBy[s.cat];
+  while (c) {
+    out.push(c);
+    c = c.parent != null ? M.catBy[c.parent] : null;
+  }
+  return out;
+}
+function coverBtns(s) {
+  if (!(s.img || Number.isInteger(s.t))) return "";
+  const ch = coverChain(s);
+  if (!ch.length) return "";
+  return `<div class="cvbox"><h4>صورة البطاقة</h4>${ch
+    .map((c) => {
+      const x = ED.covers[catRef(c)],
+        mine = x && x.sid === s.id;
+      return `<div class="cvrow"><span>«${esc(c.n)}»</span>${mine ? '<b class="cvon">هي صورتها هلق</b>' : `<button type="button" class="vbtn" data-cvset="${c.i}">اجعلها صورة البطاقة</button>`}${x ? `<button type="button" class="vbtn" data-cvreset="${c.i}">رجّع التلقائية</button>` : ""}</div>`;
+    })
+    .join("")}</div>`;
+}
+function wireCoverBtns(s) {
+  const side = $("#lb-side");
+  if (!side) return;
+  side.querySelectorAll("[data-cvset],[data-cvreset]").forEach(
+    (b) =>
+      (b.onclick = async () => {
+        const c = M.catBy[+(b.dataset.cvset || b.dataset.cvreset)];
+        if (!c) return;
+        const ref = catRef(c);
+        b.disabled = true;
+        try {
+          if (b.dataset.cvset) {
+            ED.covers[ref] = { sid: s.id };
+            await saveDoc("covers", safeId(ref), { ref, sid: s.id });
+            toast("صارت صورة بطاقة «" + c.n + "»");
+          } else {
+            delete ED.covers[ref];
+            await saveDoc("covers", safeId(ref), null);
+            toast("رجعت الصورة التلقائية لبطاقة «" + c.n + "»");
+          }
+          applyEdits();
+          showLB();
+        } catch (e) {
+          b.disabled = false;
+        }
+      }),
+  );
+}
 function heroArt() {
   const sar = M.books.find((b) => b.key === "sar");
   if (!sar) return "";
@@ -3013,16 +3165,23 @@ function heroArt() {
 }
 function layoutGroups() {
   const b = document.getElementById("body");
-  if (!b) return;
-  const cols = parseInt(getComputedStyle(b).getPropertyValue("--cols")) || 6;
+  if (!b || b.querySelector(":scope>.tblwrap,:scope>.apages")) return;
   b.querySelectorAll(":scope>.grp").forEach((g) => {
     const grid = g.querySelector(":scope>.grid");
     const n = grid ? grid.querySelectorAll(":scope>.st").length : 0;
     const wide = !!g.querySelector(":scope .grp.sub") || !!g.querySelector(":scope>.gnote") || n === 0;
-    const sp = wide ? cols : Math.min(Math.max(n, 1), cols);
-    g.style.setProperty("--sp", sp);
-    g.style.setProperty("--in", wide ? cols : sp);
+    g.classList.toggle("gwide", wide);
+    g.style.setProperty("--n", Math.max(1, n));
   });
+  const kids = [...b.children];
+  const need = [];
+  kids.forEach((el, i) => {
+    if (el.classList.contains("yearsep") && i > 0 && !kids[i - 1].classList.contains("gfill")) need.push(el);
+  });
+  need.forEach((el) => el.insertAdjacentHTML("beforebegin", '<i class="gfill" aria-hidden="true"></i>'));
+  const last = b.lastElementChild;
+  if (last && !last.classList.contains("gfill") && b.querySelector(":scope>.grp"))
+    b.insertAdjacentHTML("beforeend", '<i class="gfill" aria-hidden="true"></i>');
 }
 let _lgT = 0;
 new MutationObserver(() => {
@@ -3988,6 +4147,7 @@ function showLB() {
       ${s.q ? `<dt>الكمية</dt><dd><span class="num">${esc(s.q)}</span> نسخة</dd>` : ""}<dt>${(M.bookBy[M.catBy[s.cat].b].kind || "fiscal") === "postal" ? "الفترة" : "الكتالوج"}</dt><dd>${esc(M.bookBy[M.catBy[s.cat].b].n)}</dd>
       <dt>القسم</dt><dd>${esc(M.catBy[s.cat].n)}</dd></dl>
     ${catInfo(s)}
+    ${editing ? coverBtns(s) : ""}
     ${s.e ? `<div class="note e"${tx("s:" + s.id + ":e")}><b>الخطأ:</b> ${esc(s.e)}</div>` : ""}
     ${s.f || s.nt || editing ? `<div class="guide"${tx("s:" + s.id + ":f", (s.f || []).join("\n"))}><h4>دليل الفروقات</h4>${!s.f && !s.nt ? "<p>＋ أضف فرقاً أو ملاحظة</p>" : ""}${s.f ? `<ul>${s.f.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}${s.nt ? `<p>${esc(s.nt)}</p>` : ""}</div>` : ""}
     <div class="hint">للتكبير استخدم عجلة الفأرة أو انقر نقرتين، واسحب الصورة للتنقّل فيها، واستخدم الأسهم للانتقال بين الطوابع.</div>`;
@@ -4027,6 +4187,7 @@ function showLB() {
   $("#lb-prev").disabled = lbI <= 0;
   $("#lb-next").disabled = lbI >= lbList.length - 1;
   if (window.albSide) albSide(s);
+  wireCoverBtns(s);
 }
 const step = (d) => {
   const n = lbI + d;
