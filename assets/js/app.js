@@ -2099,7 +2099,7 @@ function mbarSync() {
                 ? h === "album"
                 : b.dataset.mb === "market"
                   ? h === "market"
-                  : h === "search",
+                  : ["history", "about", "sources"].includes(h),
         ),
       ),
     );
@@ -2116,6 +2116,9 @@ document.addEventListener("click", (e) => {
     a && a.click();
   } else if (k === "market") {
     go("market");
+  } else if (k === "more") {
+    openMoreSheet();
+    return;
   } else {
     scrollTo({ top: 0 });
     const q = $("#q");
@@ -2176,7 +2179,7 @@ function route0() {
         "aria-current",
         String(
           b.dataset.go ===
-            (["sections", "info", "market", "history", "about"].includes(h) ? h : h ? "x" : ""),
+            (["sections", "info", "market", "history", "about", "sources"].includes(h) ? h : h ? "x" : ""),
         ),
       ),
     );
@@ -3384,6 +3387,38 @@ function showSources() {
   pageWire();
 }
 
+function openMoreSheet() {
+  let ov = document.getElementById("moresh");
+  if (!ov) {
+    ov = document.createElement("div");
+    ov.id = "moresh";
+    ov.className = "moresh";
+    document.body.appendChild(ov);
+  }
+  const L = [
+    ["history", "تاريخ الطوابع السورية", "من العهد العثماني لليوم"],
+    ["about", "من نحن", "فكرة الموقع والخصوصية والتواصل"],
+    ["sources", "المصادر", "الكتالوجات والمراجع"],
+    ["imgs", "ابحث بصورة الطابع", "صوّر طابع لتعرف شو هو"],
+  ];
+  ov.innerHTML = `<div class="moresh-b" role="dialog" aria-label="المزيد"><span class="moresh-h" aria-hidden="true"></span>${L.map(([k, n, d]) => `<button data-mo="${k}"><b>${n}</b><small>${d}</small></button>`).join("")}</div>`;
+  ov.hidden = false;
+  requestAnimationFrame(() => ov.classList.add("on"));
+  const close = () => {
+    ov.classList.remove("on");
+    setTimeout(() => (ov.hidden = true), 200);
+  };
+  ov.onclick = (e) => {
+    const b = e.target.closest("[data-mo]");
+    if (b) {
+      close();
+      if (b.dataset.mo === "imgs") openImgSearch();
+      else go(b.dataset.mo);
+      return;
+    }
+    if (e.target === ov) close();
+  };
+}
 function heroArt() {
   const sar = M.books.find((b) => b.key === "sar");
   if (!sar) return "";
@@ -3519,6 +3554,11 @@ function showHome(anchor) {
     <div class="wrap">
       ${homeLatest()}
       ${homeTimeline()}
+      <section class="sec disc"><div class="sec-h"><h2>اعرف أكتر</h2></div><div class="disc-g">
+        <button class="disc-c" data-go2="history" style="--c:#8a5a2b"><svg viewBox="0 0 120 80" aria-hidden="true"><path d="M8 60 C 35 30, 55 75, 80 40 S 110 20, 114 12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 5"/><rect x="6" y="38" width="26" height="32" rx="2" fill="#2f6b45" transform="rotate(-8 19 54)"/><rect x="46" y="30" width="26" height="32" rx="2" fill="#8a5a2b" transform="rotate(5 59 46)"/><rect x="86" y="8" width="26" height="32" rx="2" fill="#c29235" transform="rotate(9 99 24)"/></svg><b>تاريخ الطوابع السورية</b><span>من العهد العثماني لليوم، بسبع محطات.</span></button>
+        <button class="disc-c" data-go2="about" style="--c:#0e5249"><svg viewBox="0 0 120 80" aria-hidden="true"><rect x="20" y="10" width="46" height="58" rx="2" fill="#0e5249" transform="rotate(-6 43 39)"/><circle cx="80" cy="34" r="18" fill="rgb(255 255 255/.4)" stroke="#c29235" stroke-width="5"/><rect x="92" y="46" width="8" height="28" rx="3" fill="#0e5249" transform="rotate(-45 96 60)"/></svg><b>من نحن</b><span>فكرة الموقع، وكيف نعمل، والخصوصية.</span></button>
+        <button class="disc-c" data-go2="sources" style="--c:#1f4f8a"><svg viewBox="0 0 120 80" aria-hidden="true"><rect x="10" y="70" width="100" height="5" fill="#8a5a2b"/><rect x="18" y="18" width="16" height="52" fill="#9b2f2f"/><rect x="37" y="24" width="16" height="46" fill="#1f4f8a"/><rect x="56" y="14" width="16" height="56" fill="#c8a03a"/><rect x="75" y="22" width="16" height="48" fill="#2d5b3b"/><rect x="94" y="30" width="14" height="40" fill="#5b3f73"/></svg><b>المصادر</b><span>الكتالوجات والمراجع اللي منعتمد عليها.</span></button>
+      </div></section>
       <section class="sec"><div class="kpis">
         <div><b class="num">${M.stamps.filter((s) => !s.hidden).length.toLocaleString("en")}</b><span>طابع في الكتالوج</span></div>
         <div><b class="num">${M.stamps.filter((s) => !s.hidden && (s.img || Number.isInteger(s.i))).length.toLocaleString("en")}</b><span>طابع مصوّر</span></div>
