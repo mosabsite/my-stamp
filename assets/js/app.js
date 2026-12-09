@@ -84,7 +84,12 @@ function loadPack(n) {
   }));
 }
 const thumbFor = (st) =>
-  st.img || (Number.isInteger(st.t) && packs["t" + st.t] ? packs["t" + st.t][st.id] : null);
+  st.img ||
+  (Number.isInteger(st.t) && packs["t" + st.t] && packs["t" + st.t][st.id]) ||
+  (packs.qt && packs.qt[st.id]) ||
+  (packs.qb && packs.qb[st.id]) ||
+  null;
+loadPack("qt");
 const picFor = (st) =>
   st.img || (Number.isInteger(st.i) && packs["f" + st.i] && packs["f" + st.i][st.id]) || thumbFor(st);
 let phObs = null;
@@ -2169,7 +2174,10 @@ function route0() {
     .forEach((b) =>
       b.setAttribute(
         "aria-current",
-        String(b.dataset.go === (h === "sections" || h === "info" || h === "market" ? h : h ? "x" : "")),
+        String(
+          b.dataset.go ===
+            (["sections", "info", "market", "history", "about"].includes(h) ? h : h ? "x" : ""),
+        ),
       ),
     );
   if ((m = h.match(/^b(\d+)$/))) return showBook(+m[1]);
@@ -2177,6 +2185,9 @@ function route0() {
   if (h === "search" && q) return showSearch(q);
   if (h === "album" && window.showAlbum) return showAlbum();
   if (h === "market" && window.showMarket) return showMarket();
+  if (h === "history") return showHistory();
+  if (h === "about") return showAbout();
+  if (h === "sources") return showSources();
   if (h === "admin" && window.showAdminPg) return showAdminPg();
   if ((m = h.match(/^c(\d+)(?:-y(\d+|all))?$/))) return showCat(+m[1], m[2]);
   if ((m = h.match(/^s-(.+)$/))) return openStampById(m[1]);
@@ -2203,9 +2214,16 @@ function fillCovers(root) {
       el.innerHTML = `<img src="${st.img}" alt="">`;
       return;
     }
-    loadPack("t" + st.t).then(() => {
-      const src = thumbFor(st);
-      if (src) el.innerHTML = `<img src="${src}" alt="">`;
+    const put = (u) => {
+        if (u) el.innerHTML = `<img src="${u}" alt="">`;
+      },
+      q = (n) => packs[n] && packs[n][st.id];
+    loadPack("qt").then(() => {
+      if (q("qt")) return put(q("qt"));
+      return loadPack("qb").then(() => {
+        if (q("qb")) return put(q("qb"));
+        return loadPack("t" + st.t).then(() => put(thumbFor(st)));
+      });
     });
   });
 }
@@ -3142,6 +3160,230 @@ function wireCoverBtns(s) {
       }),
   );
 }
+/* ===== static pages: about, sources, history ===== */
+function perfSvg(x, y, w, h, fill, inner, rot) {
+  const r = 3.2,
+    g = 9;
+  let holes = "";
+  for (let i = g / 2; i < w; i += g) {
+    holes += `<circle cx="${(x + i).toFixed(1)}" cy="${y}" r="${r}"/><circle cx="${(x + i).toFixed(1)}" cy="${y + h}" r="${r}"/>`;
+  }
+  for (let j = g / 2; j < h; j += g) {
+    holes += `<circle cx="${x}" cy="${(y + j).toFixed(1)}" r="${r}"/><circle cx="${x + w}" cy="${(y + j).toFixed(1)}" r="${r}"/>`;
+  }
+  return `<g transform="rotate(${rot || 0} ${x + w / 2} ${y + h / 2})"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fffdf7" filter="url(#pgsh)"/><rect x="${x + 8}" y="${y + 8}" width="${w - 16}" height="${h - 16}" fill="${fill}"/>${inner || ""}<g fill="var(--bg)">${holes}</g></g>`;
+}
+const PGDEF =
+  '<defs><filter id="pgsh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#3a2a08" flood-opacity=".16"/></filter></defs>';
+const PT = (k, d) => T("pg:" + k, d),
+  PX = (k) => tx("pg:" + k);
+const PP = (k, d, tag, cls) =>
+  `<${tag || "p"}${cls ? ` class="${cls}"` : ""}${PX(k)}>${esc(PT(k, d))}</${tag || "p"}>`;
+const PL = (k, arr) => {
+  const kk = k + ":f",
+    v = PT(kk, arr.join("\n"));
+  return `<ul${tx("pg:" + kk, v)}>${v
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((x) => `<li>${esc(x)}</li>`)
+    .join("")}</ul>`;
+};
+function pageHead(title, lede, art) {
+  return `<section class="pg-hero">${MOSAIC}<div class="wrap pg-hero-in"><div class="pg-hero-t"><div class="crumbs"><button data-h="">الرئيسية</button><span>/</span><span>${esc(title)}</span></div><h1>${esc(title)}</h1>${lede}</div><div class="pg-art" aria-hidden="true">${art}</div></div></section>`;
+}
+function pageNav(cur) {
+  const P = [
+    ["history", "تاريخ الطوابع السورية"],
+    ["about", "من نحن"],
+    ["sources", "المصادر"],
+  ];
+  return `<nav class="pg-nav" aria-label="صفحات الموقع">${P.map(([k, n]) => `<button data-h="${k}" ${k === cur ? 'aria-current="true"' : ""}>${n}</button>`).join("")}</nav>`;
+}
+function pageWire() {
+  $("#app")
+    .querySelectorAll("[data-h]")
+    .forEach((b) => (b.onclick = () => go(b.dataset.h)));
+  fillCovers($("#app"));
+  scrollTo(0, 0);
+}
+
+function showHistory() {
+  view = { kind: "page" };
+  document.body.classList.remove("home");
+  const B = (k) => M.books.find((b) => b.key === k);
+  const E = [
+    {
+      k: "adpo",
+      y: "قبل 1918",
+      t: "العهد العثماني",
+      c: "#6b5b3e",
+      p: "كانت سوريا جزءاً من الدولة العثمانية، فاستُعملت الطوابع العثمانية في مكاتب بريدها. ومن تلك الفترة بقيت أيضاً طوابع إدارة الديون العمومية العثمانية، وهي طوابع مالية كانت تُلصق على المعاملات.",
+    },
+    {
+      k: "arab",
+      y: "1918 – 1920",
+      t: "الحكومة العربية",
+      c: "#2f6b45",
+      p: "بعد دخول القوات العربية دمشق في تشرين الأول 1918 قامت الحكومة العربية بقيادة الأمير فيصل. وُشّحت الطوابع العثمانية بعبارات عربية، ثم صدرت سنة 1920 طوابع بتصميم سوري، قبل أن تنتهي التجربة بعد معركة ميسلون في تموز 1920.",
+    },
+    {
+      k: "fr",
+      y: "1919 – 1922",
+      t: "الاحتلال الفرنسي",
+      c: "#5b5a8f",
+      p: "في المناطق التي سيطر عليها الفرنسيون وُشّحت الطوابع الفرنسية بأحرف T.E.O أي «أراضي العدو المحتلة» منذ تشرين الثاني 1919، ثم بعبارة O.M.F. Syrie أي «الاحتلال العسكري الفرنسي – سوريا». وقبلها بسنوات صدرت طوابع خاصة بجزيرة أرواد.",
+    },
+    {
+      k: "man",
+      y: "1921 – 1945",
+      t: "الانتداب الفرنسي",
+      c: "#8a5a2b",
+      p: "صدرت طوابع بأسماء «سوريا ولبنان الكبير» ثم «سوريا» تصوّر المدن والآثار مثل تدمر وحلب ودمشق، إلى جانب طوابع الدويلات كدولة العلويين واللاذقية. وفي 1934 صدرت مجموعة احتفالاً بقيام الجمهورية السورية.",
+    },
+    {
+      k: "sy",
+      y: "1946 – 1958",
+      t: "الجمهورية السورية",
+      c: "#0e5249",
+      p: "مع جلاء آخر جندي فرنسي في 17 نيسان 1946 صار «عيد الجلاء» موضوعاً ثابتاً على الطوابع. وفي هذه الفترة بدأ معرض دمشق الدولي سنة 1954، فصارت له طوابع وليبلات خاصة.",
+    },
+    {
+      k: "uar",
+      y: "1958 – 1961",
+      t: "الجمهورية العربية المتحدة",
+      c: "#a8352b",
+      p: "خلال الوحدة مع مصر صدرت طوابع تحمل اسم الجمهورية العربية المتحدة، وكثير منها خاص بالإقليم السوري وبعملة سورية.",
+    },
+    {
+      k: "sar",
+      y: "1961 – اليوم",
+      t: "الجمهورية العربية السورية",
+      c: "#c29235",
+      p: "منذ الانفصال صدرت آلاف الطوابع عن المناسبات والتراث والفنون والرياضة. ومع المرحلة الجديدة بدأت منذ 2025 إصدارات تحمل علم الاستقلال، وصارت القيم بالليرة السورية الجديدة.",
+    },
+  ];
+  const total = M.stamps.filter(
+    (s) => !s.hidden && M.catBy[s.cat] && (M.bookBy[M.catBy[s.cat].b] || {}).kind === "postal",
+  ).length;
+  const art = `<svg viewBox="0 0 420 260" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${PGDEF}
+    <path d="M20 200 C 110 120, 170 230, 250 150 S 380 90, 405 60" fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-dasharray="6 7"/>
+    ${perfSvg(18, 118, 92, 112, "#2f6b45", `<text x="64" y="182" text-anchor="middle" font-size="24" font-weight="700" fill="#fff" font-family="El Messiri,serif">1918</text>`, -8)}
+    ${perfSvg(160, 96, 96, 118, "#8a5a2b", `<text x="208" y="162" text-anchor="middle" font-size="24" font-weight="700" fill="#fff" font-family="El Messiri,serif">1934</text>`, 4)}
+    ${perfSvg(300, 30, 100, 124, "#c29235", `<text x="350" y="100" text-anchor="middle" font-size="24" font-weight="700" fill="#fff" font-family="El Messiri,serif">2026</text>`, 9)}
+    <g fill="none" stroke="var(--brand)" stroke-width="2" opacity=".7"><circle cx="128" cy="96" r="30"/><circle cx="128" cy="96" r="23"/><path d="M162 80q12-7 24 0t24 0M162 92q12-7 24 0t24 0M162 104q12-7 24 0t24 0"/></g>
+    <text x="128" y="101" text-anchor="middle" font-size="13" fill="var(--brand)" font-family="El Messiri,serif">دمشق</text></svg>`;
+  $("#app").innerHTML =
+    pageHead(
+      "تاريخ الطوابع السورية",
+      PP("h:lede:p", "قصة الطوابع السورية باختصار، من آخر أيام العثمانيين حتى اليوم.") +
+        `<p class="pg-count">بالكتالوج <b class="num">${total.toLocaleString("en")}</b> طابعاً بريدياً موزعة على هذه الفترات.</p>`,
+      art,
+    ) +
+    `
+    <div class="wrap pg">${pageNav("history")}
+    <ol class="hx">${E.map((e, n) => {
+      const b = B(e.k),
+        cv = b && b.covers && b.covers[0];
+      return `<li class="hx-i" style="--c:${e.c}"><div class="hx-y"><span class="num"${PX("h:" + e.k + ":y")}>${esc(PT("h:" + e.k + ":y", e.y))}</span></div><div class="hx-dot" aria-hidden="true"></div>
+        <article class="hx-card">${cv != null ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("h:" + e.k + ":t", e.t, "h2")}${PP("h:" + e.k + ":p", e.p)}${b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
+    }).join("")}</ol>
+    ${PP("h:note:p", "هذه لمحة مختصرة. التفاصيل الدقيقة لكل إصدار (التاريخ والأسنان والطباعة وأرقام الكتالوجات) موجودة في صفحة كل طابع.", "p", "pg-note")}</div>`;
+  pageWire();
+}
+
+function showAbout() {
+  view = { kind: "page" };
+  document.body.classList.remove("home");
+  const L = M.stamps.filter((s) => !s.hidden && M.catBy[s.cat]);
+  const withImg = L.filter((s) => s.img || Number.isInteger(s.i)).length,
+    withCn = L.filter((s) => s.cn && Object.keys(s.cn).length).length;
+  const ys = L.map((s) => +String(s.ly || "").slice(0, 4)).filter((y) => y > 1800);
+  const art = `<svg viewBox="0 0 420 260" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${PGDEF}
+    ${perfSvg(70, 40, 150, 178, "#0e5249", `<g fill="none" stroke="#fff" stroke-width="2.4" opacity=".9"><path d="M98 180h94M110 180v-40h70v40M120 140l25-30 25 30"/><circle cx="145" cy="92" r="16"/></g><text x="145" y="206" text-anchor="middle" font-size="15" fill="#fff" font-family="El Messiri,serif">سورية</text>`, -6)}
+    <g transform="translate(250 70) rotate(18)"><circle cx="50" cy="50" r="46" fill="rgb(255 255 255/.35)" stroke="var(--gold)" stroke-width="9"/><rect x="88" y="86" width="22" height="78" rx="9" transform="rotate(-45 99 125)" fill="var(--brand)"/></g>
+    <g transform="translate(260 196) rotate(-12)"><path d="M0 0 L120 -8 L120 -2 L6 8 Z" fill="#9aa5a0"/><path d="M0 0 L120 8 L120 2 L6 -8 Z" fill="#b7c0bb"/></g></svg>`;
+  $("#app").innerHTML =
+    pageHead(
+      "من نحن",
+      PP(
+        "a:lede:p",
+        "«الطوابع السورية» كتالوج مصوّر ومجاني باللغة العربية، هدفه أن يجمع كل طابع سوري في مكان واحد بصورته وأرقامه وقصته.",
+      ),
+      art,
+    ) +
+    `
+    <div class="wrap pg">${pageNav("about")}
+    <div class="ab-stats">${[
+      [L.length, "طابع وليبل"],
+      [withImg, "منها بالصورة"],
+      [withCn, "بأرقام الكتالوجات"],
+      [ys.length ? Math.max(...ys) - Math.min(...ys) + 1 : 0, "سنة من التاريخ"],
+    ]
+      .map(([n, t]) => `<div><b class="num">${Number(n).toLocaleString("en")}</b><span>${t}</span></div>`)
+      .join("")}</div>
+    <div class="pg-cols">
+      <section class="pg-card">${PP("a:s1:t", "الفكرة", "h2")}${PP("a:s1:p", "بدأ الموقع كمشروع شخصي لجامع طوابع سوري أراد مرجعاً عربياً واضحاً لطوابع بلده. معظم الكتالوجات العالمية بلغات أجنبية وأسعارها مرتفعة، وصور الطوابع السورية مبعثرة بين المواقع والمزادات، فجمعناها هنا مرتبة حسب الفترات والسنوات.")}</section>
+      <section class="pg-card">${PP("a:s2:t", "ماذا تجد هنا", "h2")}${PL("a:s2", ["الطوابع البريدية من 1916 حتى اليوم، والطوابع المالية، وليبلات معرض دمشق الدولي، وطوابع سندريلا.", "أرقام كل طابع في كتالوجات سكوت وميشيل وإيفير وغيبونز، مع تاريخ الإصدار والأسنان والطباعة.", "«ألبومي» لتسجيل ما عندك وما ينقصك، وسوق للتجار، وبحث بالصورة."])}</section>
+      <section class="pg-card">${PP("a:s3:t", "كيف نعمل", "h2")}${PP("a:s3:p", "كل طابع يُراجع على أكثر من كتالوج قبل نشره، والصور من مجموعتنا أو من مصادر موثوقة. إذا وجدت خطأ في رقم أو تاريخ أو صورة، أو عندك صورة لطابع ناقص، راسلنا ونصحّحه.")}</section>
+      <section class="pg-card">${PP("a:s4:t", "الخصوصية", "h2")}${PL("a:s4", ["لا نطلب إلا البريد الإلكتروني لإنشاء الحساب، ولا نشاركه مع أحد.", "محتوى «ألبومي» خاص بك، ولا يراه غيرك.", "رقم التاجر يظهر على إعلاناته فقط ليتواصل معه الشاري.", "عداد الزوار يحسب عدد الزيارات فقط، دون أي معلومة عن الزائر."])}</section>
+    </div>
+    <section class="pg-contact"><div>${PP("a:c:t", "تواصل معنا", "h2")}${PP("a:c:p", "لملاحظة أو تصحيح أو صورة طابع ناقص.")}</div>${window.siteWaLink ? `<a class="wa" href="${siteWaLink("مرحباً، عندي ملاحظة على موقع الطوابع السورية: ")}" target="_blank" rel="noopener">راسلنا على واتساب</a>` : ""}</section>
+    </div>`;
+  pageWire();
+}
+
+function showSources() {
+  view = { kind: "page" };
+  document.body.classList.remove("home");
+  const books = [
+    ["Scott", "#9b2f2f", 70],
+    ["Michel", "#1f4f8a", 62],
+    ["Yvert & Tellier", "#c8a03a", 76],
+    ["Stanley Gibbons", "#2d5b3b", 68],
+    ["Maury", "#5b3f73", 56],
+  ];
+  let x = 40;
+  const shelf = books
+    .map(([n, c, h], i) => {
+      const w = 48 + (i % 2) * 8,
+        y = 214 - h * 2.2,
+        s = `<g><rect x="${x}" y="${y}" width="${w}" height="${h * 2.2}" rx="4" fill="${c}"/><rect x="${x}" y="${y + 14}" width="${w}" height="5" fill="rgb(255 255 255/.35)"/><rect x="${x}" y="${y + h * 2.2 - 22}" width="${w}" height="5" fill="rgb(255 255 255/.35)"/><text transform="translate(${x + w / 2 + 5} ${y + h * 1.1}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="Almarai,sans-serif">${n}</text></g>`;
+      x += w + 8;
+      return s;
+    })
+    .join("");
+  const art = `<svg viewBox="0 0 420 260" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${PGDEF}
+    <rect x="20" y="214" width="380" height="12" rx="3" fill="#8a5a2b"/><rect x="28" y="226" width="12" height="22" fill="#6e4720"/><rect x="380" y="226" width="12" height="22" fill="#6e4720"/>
+    <g filter="url(#pgsh)">${shelf}</g>
+    <g transform="translate(${x + 14} 120) rotate(14)"><rect width="74" height="94" rx="3" fill="#fffdf7" filter="url(#pgsh)"/><rect x="8" y="8" width="58" height="78" fill="var(--brand)"/><text x="37" y="54" text-anchor="middle" font-size="16" fill="#fff" font-family="El Messiri,serif">سورية</text></g></svg>`;
+  const S = [
+    [
+      "Scott Standard Postage Stamp Catalogue",
+      "الكتالوج الأمريكي الأوسع انتشاراً. نعتمد ترقيمه كترقيم أساسي لأغلب الطوابع البريدية.",
+    ],
+    ["Michel", "الكتالوج الألماني، ومعروف بدقته في تفاصيل الأسنان والطباعة والأنواع."],
+    ["Yvert et Tellier", "الكتالوج الفرنسي، وهو المرجع الأهم لطوابع فترة الاحتلال والانتداب الفرنسي."],
+    ["Stanley Gibbons", "الكتالوج البريطاني، ويُستعمل كثيراً عند الجامعين في الشرق الأوسط."],
+    ["Maury", "كتالوج فرنسي متخصص، نذكر أرقامه لبعض الإصدارات القديمة."],
+    [
+      "Colnect",
+      "كتالوج إلكتروني يشارك فيه الهواة. نستفيد منه في تفاصيل الإصدار مثل التاريخ والقياس والمصمّم، ونراجعها مع الكتالوجات المطبوعة.",
+    ],
+    [
+      "مجموعتنا والهواة",
+      "صور كثير من الطوابع من مجموعتنا الخاصة، ومن جامعين ساعدونا بصور طوابعهم. وحيث لا تتوفر صورة نذكر ذلك بوضوح.",
+    ],
+  ];
+  $("#app").innerHTML =
+    pageHead("المصادر", PP("s:lede:p", "المراجع التي نعتمد عليها في ترقيم الطوابع ومعلوماتها وصورها."), art) +
+    `
+    <div class="wrap pg">${pageNav("sources")}
+    <div class="src-grid">${S.map(([t, d], i) => `<section class="pg-card src">${PP("s:" + i + ":t", t, "h2")}${PP("s:" + i + ":p", d)}</section>`).join("")}</div>
+    ${PP("s:note:p", "أرقام الكتالوجات مذكورة للتعريف بالطابع فقط، وحقوقها محفوظة لأصحابها. لا ننقل الأسعار ولا صفحات الكتالوجات.", "p", "pg-note")}</div>`;
+  pageWire();
+}
+
 function heroArt() {
   const sar = M.books.find((b) => b.key === "sar");
   if (!sar) return "";
@@ -3224,7 +3466,7 @@ function homeTimeline() {
   if (!bs.length) return "";
   const lo = Math.min(...bs.map((b) => b.y0)),
     hi = Math.max(...bs.map((b) => b.y1));
-  return `<section class="sec"><div class="sec-h"><h2>تاريخ الطوابع السورية</h2><p>اضغط على أي فترة للدخول إليها</p></div>
+  return `<section class="sec"><div class="sec-h"><h2>تاريخ الطوابع السورية</h2><p>اضغط على أي فترة للدخول إليها، أو <button class="sall" data-go2="history">اقرأ القصة كاملة</button></p></div>
     <div class="tl">${bs.map((b) => `<button data-tlb="${b.i}" style="--c:${cols[b.key]};--w:${Math.round(Math.sqrt(Math.max(2, b.y1 - b.y0 + 1)) * 10)}"><b>${esc(b.n)}</b><span class="num"><bdi dir="ltr">${b.y0}–${b.y1}</bdi> · ${b.cnt.toLocaleString("en")} طابع</span></button>`).join("")}</div>
     <div class="tl-l num"><span>${lo}</span><span>${hi}</span></div></section>`;
 }
@@ -3267,7 +3509,7 @@ function showHome(anchor) {
     <span class="bd"><span class="t"${tx(c.tk + ":n")}>${esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
     <span class="mt"><span class="c num">${c.cnt.toLocaleString("en")} طابع</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
   $("#app").innerHTML = `<section class="hero hero-m">${MOSAIC}<div class="wrap"><div class="hero-t">
-      <img class="hero-logo" src="assets/img/logo.webp" width="760" height="518" alt="">
+      <img class="hero-logo" src="assets/img/logo.webp" width="760" height="518" alt="" fetchpriority="high">
       <h1 class="vh"${tx("hero:h")}>${esc(T("hero:h", "الطوابع السورية"))}</h1>
       <p${tx("hero:p")}>${esc(T("hero:p", "كتالوج مصوّر للطوابع السورية: البريدية والمالية وليبلات معرض دمشق الدولي وطوابع سندريلا، مع صورة كل طابع ورقمه وسنة إصداره."))}</p>
       <label class="hsearch"><span hidden>بحث</span><input id="hq" type="search" placeholder="ابحث بالفئة أو الرقم أو اسم المجموعة، مثل: مكافحة السل 1955" autocomplete="off">
@@ -3323,6 +3565,9 @@ function showHome(anchor) {
   $("#app")
     .querySelectorAll("[data-ltb],[data-tlb]")
     .forEach((x) => (x.onclick = () => go("b" + (x.dataset.ltb || x.dataset.tlb))));
+  $("#app")
+    .querySelectorAll("[data-go2]")
+    .forEach((x) => (x.onclick = () => go(x.dataset.go2)));
   $("#app")
     .querySelectorAll("[data-rc]")
     .forEach(
@@ -3497,7 +3742,7 @@ function showCat(ci, yi) {
               <div class="yopts" role="listbox"><button data-h="${href("all")}" data-yt="كل السنوات" aria-current="${all}"><span>كل السنوات</span><span class="num">${inCat.length}</span></button>${ys.map((yy, k) => `<button data-h="${href(k)}" data-yt="${esc(yy)}" aria-current="${!all && k === y}"><span>${yl(yy)}</span><span class="num">${cnt(yy)}</span></button>`).join("")}</div>
               <p class="ynone" hidden>لا توجد طوابع في هذه السنة</p></div></div>
           <div class="pager">${prevBtn}${nextBtn}</div></div>
-        ${editing ? "" : `<div class="vtools"><div class="seg" role="group" aria-label="طريقة العرض"><button data-vm="cards" aria-pressed="${VM.mode !== "table"}">بطاقات</button><button data-vm="table" aria-pressed="${VM.mode === "table"}">جدول</button><button data-vm="album" aria-pressed="${VM.mode === "album"}">ألبوم</button></div><div class="seg" role="group" aria-label="حجم الصور"${VM.mode !== "cards" ? " hidden" : ""}><button data-vz="s" aria-pressed="${VM.size === "s"}">صغير</button><button data-vz="m" aria-pressed="${VM.size === "m"}">وسط</button><button data-vz="l" aria-pressed="${VM.size === "l"}">كبير</button></div><label class="vf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg><input id="vf" type="search" placeholder="فلترة: قيمة، اسم، رقم سكوت…" value="${esc(VF.q)}" autocomplete="off" aria-label="فلترة الطوابع في هذه الصفحة"></label><button class="vbtn" id="vimg" aria-pressed="${VF.img}">بصور بس</button><span class="sp"></span><button class="vbtn" id="vplay">▶ عرض شرائح</button><button class="vbtn" id="vprint">طباعة الناقص</button></div>`}
+        ${editing ? "" : `<div class="vtools"><div class="seg" role="group" aria-label="طريقة العرض"><button data-vm="cards" aria-pressed="${VM.mode !== "table"}">بطاقات</button><button data-vm="table" aria-pressed="${VM.mode === "table"}">جدول</button><button data-vm="album" aria-pressed="${VM.mode === "album"}">ألبوم</button></div><button type="button" class="vbtn vmore" aria-expanded="false">⋯ أدوات</button><div class="seg vx" role="group" aria-label="حجم الصور"${VM.mode !== "cards" ? " hidden" : ""}><button data-vz="s" aria-pressed="${VM.size === "s"}">صغير</button><button data-vz="m" aria-pressed="${VM.size === "m"}">وسط</button><button data-vz="l" aria-pressed="${VM.size === "l"}">كبير</button></div><label class="vf vx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg><input id="vf" type="search" placeholder="فلترة: قيمة، اسم، رقم سكوت…" value="${esc(VF.q)}" autocomplete="off" aria-label="فلترة الطوابع في هذه الصفحة"></label><button class="vbtn vx" id="vimg" aria-pressed="${VF.img}">بصور بس</button><span class="sp"></span><button class="vbtn vx" id="vplay">▶ عرض شرائح</button><button class="vbtn vx" id="vprint">طباعة الناقص</button></div>`}
         <div id="body" data-sz="${VM.size}"></div>
         ${all ? "" : `<div class="pager bottom">${prevBtn}${nextBtn}</div>`}
       </section></div>${cnav}</div>`;
@@ -3591,6 +3836,21 @@ function showCat(ci, yi) {
           layoutGroups();
         }),
     );
+  {
+    const vm = $(".vtools .vmore");
+    if (vm) {
+      if (VF.q || VF.img) {
+        vm.closest(".vtools").classList.add("open");
+        vm.setAttribute("aria-expanded", "true");
+      }
+      vm.onclick = () => {
+        const t = vm.closest(".vtools"),
+          o = !t.classList.contains("open");
+        t.classList.toggle("open", o);
+        vm.setAttribute("aria-expanded", String(o));
+      };
+    }
+  }
   if ($("#vplay"))
     $("#vplay").onclick = () => {
       const L = visList();
@@ -4143,9 +4403,9 @@ function showLB() {
   } else stage.insertAdjacentHTML("afterbegin", '<div class="no">لا تتوفر صورة لهذا الطابع</div>');
   $("#lb-side").innerHTML =
     `<div class="v"${tx("s:" + s.id + ":v")}>${esc(s.v) || (s.e ? "خطأ" : "فئة غير مذكورة")}</div>
-    <dl><dt>المجموعة</dt><dd>${esc(g.t)}</dd><dt>السنة</dt><dd>${yl(s.year)}</dd>${s.c || editing ? `<dt>الرقم</dt><dd${tx("s:" + s.id + ":c")}><bdi dir="ltr">${esc(s.c) || (editing ? "＋" : "")}</bdi></dd>` : ""}
-      ${s.q ? `<dt>الكمية</dt><dd><span class="num">${esc(s.q)}</span> نسخة</dd>` : ""}<dt>${(M.bookBy[M.catBy[s.cat].b].kind || "fiscal") === "postal" ? "الفترة" : "الكتالوج"}</dt><dd>${esc(M.bookBy[M.catBy[s.cat].b].n)}</dd>
-      <dt>القسم</dt><dd>${esc(M.catBy[s.cat].n)}</dd></dl>
+    <dl><dt>المجموعة</dt><dd>${esc(g.t)}</dd><dt>السنة</dt><dd>${yl(s.year)}</dd>${editing || (s.c && !(s.cn && Object.keys(s.cn).length)) ? `<dt>الرقم</dt><dd${tx("s:" + s.id + ":c")}><bdi dir="ltr">${esc(s.c) || (editing ? "＋" : "")}</bdi></dd>` : ""}
+      ${s.q && !(s.ci && s.ci.q) ? `<dt>الكمية</dt><dd><span class="num">${esc(s.q)}</span> نسخة</dd>` : ""}<dt>${(M.bookBy[M.catBy[s.cat].b].kind || "fiscal") === "postal" ? "الفترة" : "الكتالوج"}</dt><dd>${esc(M.bookBy[M.catBy[s.cat].b].n)}</dd>
+      ${M.catBy[s.cat].n !== g.t || editing ? `<dt>القسم</dt><dd>${esc(M.catBy[s.cat].n)}</dd>` : ""}</dl>
     ${catInfo(s)}
     ${editing ? coverBtns(s) : ""}
     ${s.e ? `<div class="note e"${tx("s:" + s.id + ":e")}><b>الخطأ:</b> ${esc(s.e)}</div>` : ""}

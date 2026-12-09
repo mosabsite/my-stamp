@@ -32,7 +32,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Almarai:wght@300;400;700;800&family=El+Messiri:wght@500;600;700&display=swap"
     />
-    <link rel="stylesheet" href="assets/css/main.css?v=05f0f6f0" />
+    <link rel="stylesheet" href="assets/css/main.css?v=f86b25ad" />
     <link rel="stylesheet" href="assets/css/album.css?v=ef5f0b0b" />
     <!-- تطبيق الوضع الداكن قبل الرسم لتجنّب الوميض -->
     <script>
@@ -60,8 +60,9 @@
         <nav class="nav" aria-label="التنقل">
           <button data-go="" id="nav-home">الرئيسية</button>
           <button data-go="sections">الكتالوجات</button>
+          <button data-go="history">تاريخ الطوابع</button>
           <button data-go="market">السوق</button>
-          <button data-go="info">عن الكتالوج</button>
+          <button data-go="about">من نحن</button>
         </nav>
         <label class="tsearch"
           ><span hidden>بحث</span>
@@ -145,7 +146,14 @@
     </nav>
     <main id="app"><p class="empty">جارٍ تحميل الكتالوج…</p></main>
     <footer>
-      <div class="wrap"><span>كتالوج الطوابع السورية</span><span>جميع الحقوق محفوظة</span></div>
+      <div class="wrap">
+        <span>كتالوج الطوابع السورية</span>
+        <nav class="flinks" aria-label="روابط">
+          <a href="#history">تاريخ الطوابع السورية</a><a href="#about">من نحن</a><a href="#sources">المصادر</a
+          ><a href="#market">السوق</a>
+        </nav>
+        <span>جميع الحقوق محفوظة</span>
+      </div>
     </footer>
 
     <div class="lb" id="lb" hidden>
@@ -197,8 +205,8 @@
       "
     ></script>
     <!-- الكتالوج -->
-    <script src="assets/js/app.js?v=3a3b1061"></script>
+    <script src="assets/js/app.js?v=71717e9e"></script>
     <!-- خدمة ألبومي والحسابات ولوحة المدير -->
-    <script src="assets/js/album.js?v=23b5bd99"></script>
+    <script src="assets/js/album.js?v=d9e310d0"></script>
   </body>
 </html>

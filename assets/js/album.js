@@ -951,6 +951,7 @@
   function waLink(text) {
     return "https://wa.me/" + waNum() + "?text=" + encodeURIComponent(text);
   }
+  window.siteWaLink = (t) => waLink(t);
   function waBtn(text, label, cls) {
     return `<a class="wa ${cls || ""}" href="${waLink(text)}" target="_blank" rel="noopener">${WA_IC}<span>${label || "تواصل عبر واتساب"}</span></a>`;
   }
@@ -2458,7 +2459,8 @@
     const h = decodeURIComponent(location.hash.slice(1));
     let m;
     if (!h) return "home";
-    if (h === "sections" || h === "info" || h === "market" || h === "album" || h === "search") return h;
+    if (["sections", "info", "market", "album", "search", "history", "about", "sources"].includes(h))
+      return h;
     if ((m = h.match(/^b(\d+)$/))) return "book:" + m[1];
     if ((m = h.match(/^c(\d+)/))) return "cat:" + m[1];
     if (/^s-/.test(h)) return "stamp";
@@ -2556,6 +2558,9 @@
           album: "ألبومي",
           search: "البحث",
           stamp: "روابط الطوابع",
+          history: "تاريخ الطوابع",
+          about: "من نحن",
+          sources: "المصادر",
         }[k] || p
       );
     };
