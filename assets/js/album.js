@@ -1277,6 +1277,14 @@
     return JSON.parse(await privDec(key, await (await privFetch(path)).arrayBuffer()));
   }
   function privMerge(dir, key, meta, slot) {
+    // skip a private catalogue that is now public (its stamps are already in the site)
+    const have = new Set(M.stamps.map((s) => s.id));
+    const pk = meta.book && meta.book.key;
+    if (
+      (pk && M.baseBooks.some((b) => b.pubOf === pk)) ||
+      (meta.stamps.length && meta.stamps.filter((s) => have.has(s.id)).length > meta.stamps.length / 2)
+    )
+      return false;
     const bi = 900 + slot,
       cb = 20000 + slot * 2000,
       tb = 900000 + slot * 1000;
@@ -1337,8 +1345,10 @@
         continue;
       }
       try {
-        privMerge(c.dir, key, await privOpenFile(key, c.dir + "/meta.bin"), privSlot++);
-        n++;
+        if (privMerge(c.dir, key, await privOpenFile(key, c.dir + "/meta.bin"), privSlot) !== false) {
+          privSlot++;
+          n++;
+        }
       } catch (e) {
         console.warn("private", c.dir, e);
         privLocked.push(c);
