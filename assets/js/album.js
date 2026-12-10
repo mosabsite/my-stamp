@@ -2155,7 +2155,7 @@
     .map(([k, n]) => `<option value="${k}">${n}</option>`)
     .join("")}</select></label></div>
   <label>وصف (اختياري)<textarea id="f-d" maxlength="1000" rows="3"></textarea></label>
-  <div class="mk-pick"><label for="f-sq">الطابع من الكتالوج (لطوابع سوريا، اختياري)</label><div id="f-chosen"></div>
+  <div class="mk-pick"><label for="f-sq">الطابع من الكتالوج (لطوابع سوريا ولبنان، اختياري)</label><div id="f-chosen"></div>
     <input id="f-sq" type="search" autocomplete="off" placeholder="ابحث باسم الطابع أو قيمته أو رقم سكوت…"><div class="mk-res" id="f-res" hidden></div>
     <p class="mk-hint">إذا حددت الطابع بتطلع عليه علامة «للبيع» بالكتالوج، واللي ضاغطين «نبّهني» عليه بيوصلهن تنبيه.</p></div>
   <div class="mk-msg" id="f-m"></div><button class="btn" type="submit" id="f-go">نشر الإعلان</button></form>`);
@@ -2243,7 +2243,7 @@
               pre.stamp_id = s.id;
               const c = ov.querySelector("#f-c"),
                 ti = ov.querySelector("#f-t");
-              if (!c.value.trim()) c.value = "سوريا";
+              if (!c.value.trim()) c.value = mkCountryOf(s);
               if (!ti.value.trim()) ti.value = (M.groups[s.g].t + " – " + (s.v || "")).slice(0, 120);
               showChosen();
             }),
@@ -2305,10 +2305,15 @@
       }
     };
   }
+  const mkCountryOf = (s) => {
+    const c = M.catBy[s.cat],
+      b = c && M.bookBy[c.b];
+    return b && b.country === "lb" ? "لبنان" : "سوريا";
+  };
   window.mkSellStamp = function (s) {
     mkForm({
       stamp_id: s.id,
-      country: "سوريا",
+      country: mkCountryOf(s),
       title: (M.groups[s.g].t + " – " + (s.v || "")).slice(0, 120),
     });
   };

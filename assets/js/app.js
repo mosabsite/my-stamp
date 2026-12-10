@@ -87,9 +87,17 @@ const thumbFor = (st) =>
   st.img ||
   (Number.isInteger(st.t) && packs["t" + st.t] && packs["t" + st.t][st.id]) ||
   (packs.qt && packs.qt[st.id]) ||
+  (packs.qtl && packs.qtl[st.id]) ||
   (packs.qb && packs.qb[st.id]) ||
   null;
-loadPack("qt");
+const QT = () => {
+  try {
+    return localStorage.getItem("syr-ctry") === "lb" ? "qtl" : "qt";
+  } catch (e) {
+    return "qt";
+  }
+};
+loadPack(QT());
 const picFor = (st) =>
   st.img || (Number.isInteger(st.i) && packs["f" + st.i] && packs["f" + st.i][st.id]) || thumbFor(st);
 let phObs = null;
@@ -639,7 +647,7 @@ function applyEdits() {
     });
   }
   M.books.forEach((b) => {
-    const cs = M.cats.filter((c) => c.b === b.i);
+    const cs = bookCats(b);
     b.cats = cs;
     b.cnt = cs.reduce((a, c) => a + c.cnt, 0);
     const ys = cs.flatMap((c) => [c.y0, c.y1]).filter(Boolean);
@@ -680,7 +688,7 @@ function applyEdits() {
     });
     M.cats.sort((a, b) => a.sord - b.sord);
     M.cats.forEach((c) => c.kids.sort((a, b) => a.sord - b.sord));
-    M.books.forEach((b) => (b.cats = M.cats.filter((c) => c.b === b.i)));
+    M.books.forEach((b) => (b.cats = bookCats(b)));
   }
 }
 function T(k, d) {
@@ -1532,7 +1540,7 @@ function applyStaticTexts() {
   const a = $(".nm"),
     b = $(".sb");
   if (a) a.textContent = T("site:n", "الطوابع السورية");
-  if (b) b.textContent = T("site:s", "كتالوج مصوّر من عام 1918 حتى اليوم");
+  if (b) b.textContent = T("site:s", "كتالوج مصوّر لطوابع سوريا ولبنان");
 }
 function openTextEdit(el) {
   const k = el.dataset.tx;
@@ -2206,7 +2214,7 @@ function bookCard(b, k, nk) {
 }
 function catCard(c) {
   return `<button class="card" data-c="${c.i}"${editing ? ' draggable="true"' : ""}>${editing ? `<span class="cbar"><span class="cmenu" data-cmenu="${c.i}" role="button" title="خيارات البطاقة">⋯ خيارات</span><span class="cord" data-cord="-1" role="button" title="تقديم البطاقة" aria-label="تقديم البطاقة">→</span><span class="cord" data-cord="1" role="button" title="تأخير البطاقة" aria-label="تأخير البطاقة">←</span></span>` : ""}${c.no ? `<span class="secno num">${c.no}</span>` : ""}<span class="im" ${!c.cover && c.coverK != null ? `data-ck="${c.coverK}"` : ""}>${c.cover ? `<img src="${c.cover}" alt="" loading="lazy">` : c.coverK == null ? '<span class="nocov">لا توجد صور بعد</span>' : ""}</span>
-    <span class="bd"><span class="t"${tx(c.tk + ":n")}>${!editing && /^إصدارات عام \d{4}$/.test(c.n) ? `<span class="yl">إصدارات عام</span><span class="yr num">${c.n.slice(-4)}</span>` : esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
+    <span class="bd">${c.shared ? '<span class="shb">مشترك مع لبنان</span>' : ""}<span class="t"${tx(c.tk + ":n")}>${!editing && /^إصدارات عام \d{4}$/.test(c.n) ? `<span class="yl">إصدارات عام</span><span class="yr num">${c.n.slice(-4)}</span>` : esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
     ${cardProg(c)}<span class="mt"><span class="c num">${(c.tot ?? c.cnt).toLocaleString("en")} طابع${c.kids && c.kids.length ? ` · ${c.kids.length} ${c.kids.length > 2 && c.kids.length < 11 ? "بطاقات" : "بطاقة"}` : ""}</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
 }
 function fillCovers(root) {
@@ -2221,8 +2229,9 @@ function fillCovers(root) {
         if (u) el.innerHTML = `<img src="${u}" alt="">`;
       },
       q = (n) => packs[n] && packs[n][st.id];
-    loadPack("qt").then(() => {
-      if (q("qt")) return put(q("qt"));
+    loadPack(CTRY === "lb" ? "qtl" : "qt").then(() => {
+      const h = q(CTRY === "lb" ? "qtl" : "qt") || q("qt") || q("qtl");
+      if (h) return put(h);
       return loadPack("qb").then(() => {
         if (q("qb")) return put(q("qb"));
         return loadPack("t" + st.t).then(() => put(thumbFor(st)));
@@ -2255,15 +2264,16 @@ async function moveBook(bi, d) {
 function showBook(bi) {
   const b = M.bookBy[bi];
   if (!b) return showHome();
+  if (!bookIn(b)) setCtry(b.country || "sy");
   view = { kind: "book", bi };
   $("#app").innerHTML = `<div class="wrap">
     <div class="crumbs"><button data-h="">الرئيسية</button><span>/</span>${kindBooks(kindOf(b)).length > 1 ? `<button data-h="k-${kindOf(b)}">${esc(KIND[kindOf(b)].n)}</button><span>/</span>` : ""}<span>${esc(b.n)}</span></div>
     <div class="phead"><div><h1${tx("b:" + b.key + ":n")}>${esc(b.n)}</h1><p${tx("b:" + b.key + ":d")}>${esc(b.d) || (editing ? "＋ وصف" : "")}</p></div>
       <div class="facts"><div><b class="num">${b.cnt.toLocaleString("en")}</b>طابع</div><div><b class="num">${b.cats.length}</b>قسم</div>${b.y0 ? `<div><b class="num"><bdi dir="ltr">${b.y0 === b.y1 ? b.y0 : b.y0 + "–" + b.y1}</bdi></b>الفترة</div>` : ""}</div></div>
     ${!b.cats.length && !editing ? '<p class="empty">لم تُضف طوابع إلى هذا القسم بعد. فعّل وضع التحرير لإضافة الأقسام والطوابع.</p>' : ""}
-    ${editing ? `<div class="bookreset"><button type="button" id="bk-reset">↺ إعادة ترتيب هذا الكتالوج إلى أصله</button></div>` : ""}
-    <div class="bookbar" ${kindBooks(kindOf(b)).length < 2 ? "hidden" : ""}>${M.books
-      .filter((x) => x.cnt && kindOf(x) === kindOf(b))
+    ${b.ref ? `<p class="shnote">هذه الطوابع استُعملت في سوريا ولبنان معاً، وتظهر في الكتالوجين.</p>` : ""}${editing && !b.ref ? `<div class="bookreset"><button type="button" id="bk-reset">↺ إعادة ترتيب هذا الكتالوج إلى أصله</button></div>` : ""}
+    <div class="bookbar" ${kindBooks(kindOf(b)).length < 2 ? "hidden" : ""}>${kindBooks(kindOf(b))
+      .filter((x) => x.cnt)
       .map((x) => `<button data-h="b${x.i}" aria-current="${x.i === bi}">${esc(x.n)}</button>`)
       .join("")}</div>
     ${(() => {
@@ -2318,14 +2328,95 @@ let KORDER0 = ["postal", "fiscal", "fair", "cinderella"];
 let KIND = Object.assign({}, KIND0),
   KORDER = KORDER0.slice();
 const kindOf = (b) => b.kind || "fiscal";
-const kindBooks = (k) => M.books.filter((b) => kindOf(b) === k);
+const CTRYS = {
+  sy: {
+    n: "سوريا",
+    adj: "السورية",
+    modern: "sar",
+    tl: ["arab", "fr", "man", "sy", "uar", "sar"],
+    cols: { arab: "#2f6b45", fr: "#5b5a8f", man: "#8a5a2b", sy: "#0e5249", uar: "#a8352b", sar: "#c29235" },
+  },
+  lb: {
+    n: "لبنان",
+    adj: "اللبنانية",
+    modern: "lb-ind",
+    tl: ["lb-shared", "lb-man", "lb-ind"],
+    cols: { "lb-shared": "#5b5a8f", "lb-man": "#8a5a2b", "lb-ind": "#b3262b" },
+  },
+};
+let CTRY = (() => {
+  try {
+    const c = localStorage.getItem("syr-ctry");
+    return CTRYS[c] ? c : "sy";
+  } catch (e) {
+    return "sy";
+  }
+})();
+document.documentElement.dataset.ctry = CTRY;
+const bookIn = (b, c) => {
+  c = c || CTRY;
+  return !!b && ((b.country || "sy") === c || (b.share || []).includes(c));
+};
+const stampIn = (s) => {
+  const c = M.catBy[s.cat];
+  return !!c && bookIn(M.bookBy[c.b]);
+};
+function bookCats(b) {
+  if (b.ref) {
+    const set = new Set(b.ref);
+    return M.cats.filter((c) => set.has(c.i));
+  }
+  return M.cats.filter((c) => c.b === b.i);
+}
+function ctrySync() {
+  document.documentElement.dataset.ctry = CTRY;
+  document
+    .querySelectorAll("button[data-cs]")
+    .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cs === CTRY)));
+}
+function setCtry(c, rer) {
+  if (!CTRYS[c] || c === CTRY) return;
+  CTRY = c;
+  try {
+    localStorage.setItem("syr-ctry", c);
+  } catch (e) {}
+  ctrySync();
+  if (rer) route();
+}
+const kindBooks = (k) => {
+  const L = M.books.filter((b) => kindOf(b) === k && bookIn(b));
+  return CTRY === "sy"
+    ? L
+    : L.map((b, i) => [b, i])
+        .sort((a, b) => (a[0].ord ?? a[1]) - (b[0].ord ?? b[1]))
+        .map((x) => x[0]);
+};
+const KD_LB = {
+  postal: "مقسّمة حسب الفترة: الفترة المشتركة مع سوريا، ولبنان الكبير وعهد الانتداب، والجمهورية اللبنانية",
+  fiscal: "الطوابع المالية اللبنانية مرتّبة حسب نوعها",
+  cinderella: "ليبلات وطوابع لبنانية غير بريدية وغير مالية",
+};
+const kdKey = (k) => "k:" + k + ":d" + (CTRY === "sy" ? "" : ":" + CTRY),
+  kdDef = (k) => (CTRY === "lb" && KD_LB[k] ? KD_LB[k] : KIND[k].d);
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-cs]");
+  if (!b) return;
+  e.preventDefault();
+  const c = b.dataset.cs;
+  if (c === CTRY) return;
+  setCtry(c);
+  const h = location.hash.slice(1);
+  if (["", "sections", "info", "history"].includes(h) || /^k-/.test(h)) route();
+  else go("");
+});
+ctrySync();
 function kindCard(k) {
   const bs = kindBooks(k),
     n = bs.reduce((a, b) => a + b.cnt, 0),
     cv = bs.flatMap((b) => b.covers).slice(0, 3);
   const ys = bs.flatMap((b) => [b.y0, b.y1]).filter(Boolean);
   return `<button class="card book" data-kind="${k}">${editing && KIND[k].custom ? '<span class="cdel" data-delk="1" role="button" title="حذف التصنيف">حذف</span>' : ""}<span class="im">${cv.length ? `<span class="fan">${cv.map((x) => `<span data-ck="${x}"></span>`).join("")}</span>` : '<span class="nocov">قريباً</span>'}</span>
-    <span class="bd"><span class="t"${tx("k:" + k + ":n")}>${esc(T("k:" + k + ":n", KIND[k].n))}</span><span class="d"${tx("k:" + k + ":d")}>${esc(T("k:" + k + ":d", KIND[k].d))}</span>
+    <span class="bd"><span class="t"${tx("k:" + k + ":n")}>${esc(T("k:" + k + ":n", KIND[k].n))}</span><span class="d"${tx(kdKey(k))}>${esc(T(kdKey(k), kdDef(k)))}</span>
     <span class="mt"><span class="c num">${n ? n.toLocaleString("en") + " طابع" + (bs.length > 1 ? " · " + bs.filter((b) => b.cnt).length + " " + (k === "postal" ? "فترات" : "كتالوجات") : "") : "لم تُضف طوابع بعد"}</span><span class="num">${ys.length ? `<bdi dir="ltr">${Math.min(...ys)}–${Math.max(...ys)}</bdi>` : ""}</span></span></span></button>`;
 }
 function openCardAdd(type, k) {
@@ -2405,7 +2496,7 @@ function showKind(k) {
   view = { kind: "kind", k };
   $("#app").innerHTML = `<div class="wrap">
     <div class="crumbs"><button data-h="">الرئيسية</button><span>/</span><span>${esc(KIND[k].n)}</span></div>
-    <div class="phead"><div><h1${tx("k:" + k + ":n")}>${esc(T("k:" + k + ":n", KIND[k].n))}</h1><p${tx("k:" + k + ":d")}>${esc(T("k:" + k + ":d", KIND[k].d))}</p></div>
+    <div class="phead"><div><h1${tx("k:" + k + ":n")}>${esc(T("k:" + k + ":n", KIND[k].n))}</h1><p${tx(kdKey(k))}>${esc(T(kdKey(k), kdDef(k)))}</p></div>
       <div class="facts"><div><b class="num">${bs.reduce((a, b) => a + b.cnt, 0).toLocaleString("en")}</b>طابع</div><div><b class="num">${bs.length}</b>${k === "postal" ? "فترات" : "كتالوجات"}</div></div></div>
     <section class="sec" style="padding-top:0">
       ${editing ? `<div class="bookhint">استخدم السهمين لتغيير ترتيب ${k === "postal" ? "الفترات" : "الكتالوجات"}.${ED.catmeta.books ? ' <button id="bkreset">استعادة الترتيب الأصلي</button>' : ""}</div>` : ""}
@@ -3212,6 +3303,7 @@ function pageWire() {
 }
 
 function showHistory() {
+  if (CTRY === "lb") return showHistoryLb();
   view = { kind: "page" };
   document.body.classList.remove("home");
   const B = (k) => M.books.find((b) => b.key === k);
@@ -3284,7 +3376,7 @@ function showHistory() {
       art,
     ) +
     `
-    <div class="wrap pg">${pageNav("history")}
+    <div class="wrap pg">${pageNav("history")}${histSwitch()}
     <ol class="hx">${E.map((e, n) => {
       const b = B(e.k),
         cv = b && b.covers && b.covers[0];
@@ -3292,6 +3384,79 @@ function showHistory() {
         <article class="hx-card">${cv != null ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("h:" + e.k + ":t", e.t, "h2")}${PP("h:" + e.k + ":p", e.p)}${b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
     }).join("")}</ol>
     ${PP("h:note:p", "هذه لمحة مختصرة. التفاصيل الدقيقة لكل إصدار (التاريخ والأسنان والطباعة وأرقام الكتالوجات) موجودة في صفحة كل طابع.", "p", "pg-note")}</div>`;
+  pageWire();
+}
+
+function histSwitch() {
+  return `<div class="ctry pg-ctry" role="group" aria-label="البلد"><button data-cs="sy" aria-pressed="${CTRY === "sy"}">تاريخ الطوابع السورية</button><button data-cs="lb" aria-pressed="${CTRY === "lb"}">تاريخ الطوابع اللبنانية</button></div>`;
+}
+function showHistoryLb() {
+  view = { kind: "page" };
+  document.body.classList.remove("home");
+  const B = (k) => M.books.find((b) => b.key === k);
+  const E = [
+    {
+      k: "lb-ott",
+      b: null,
+      y: "قبل 1918",
+      t: "العهد العثماني",
+      c: "#6b5b3e",
+      p: "كان لبنان جزءاً من الدولة العثمانية، فاستُعملت الطوابع العثمانية في مكاتب بريده، ويُعرف الطابع المستعمل في لبنان من ختم مدينته كبيروت وطرابلس وصيدا وزحلة. ولأن بيروت ميناء كبير، فتحت فيها فرنسا والنمسا وروسيا وبريطانيا وألمانيا مكاتب بريد بطوابعها، ومنها طوابع «LEVANT» الفرنسية، حتى أغلقها العثمانيون مع الحرب العالمية الأولى.",
+    },
+    {
+      k: "lb-shared",
+      b: "lb-shared",
+      y: "1918 – 1923",
+      t: "الفترة المشتركة مع سوريا",
+      c: "#5b5a8f",
+      p: "بعد خروج العثمانيين استُعملت طوابع الحملة البريطانية E.E.F لفترة قصيرة، ثم الطوابع الفرنسية الموشّحة بأحرف T.E.O منذ أواخر 1919، فـ O.M.F. Syrie بين 1920 و1922، ثم «سوريا – لبنان الكبير» عام 1923. وكانت هذه الطوابع مشتركة بين سوريا ولبنان.",
+    },
+    {
+      k: "lb-man",
+      b: "lb-man",
+      y: "1924 – 1942",
+      t: "لبنان الكبير وعهد الانتداب",
+      c: "#8a5a2b",
+      p: "عام 1924 انفصلت إدارة البريد اللبنانية، فصدرت طوابع فرنسية موشّحة بعبارة «لبنان الكبير»، ثم في آذار 1925 أول سلسلة لبنانية مصوّرة تحمل الأرزة ومناظر المدن والآثار. ومع دستور 1926 قامت الجمهورية اللبنانية، فحملت الطوابع اسمها تحت الانتداب الفرنسي.",
+    },
+    {
+      k: "lb-ind",
+      b: "lb-ind",
+      y: "1943 – اليوم",
+      t: "الجمهورية اللبنانية",
+      c: "#b3262b",
+      p: "مع الاستقلال في 22 تشرين الثاني 1943 بدأت طوابع الدولة المستقلة، وعرف لبنان في الخمسينات والستينات عصراً ذهبياً من الإصدارات الملوّنة والبريد الجوي الغزير. ثم قلّت الإصدارات خلال الحرب الأهلية (1975 – 1990)، قبل أن تعود بعدها، ومع الأزمة الاقتصادية منذ 2019 صارت قيم الطوابع بآلاف الليرات.",
+    },
+  ];
+  const total = M.stamps.filter(
+    (s) => !s.hidden && stampIn(s) && (M.bookBy[M.catBy[s.cat].b] || {}).kind === "postal",
+  ).length;
+  const art = `<svg viewBox="0 0 420 260" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">${PGDEF}
+    <path d="M20 200 C 110 120, 170 230, 250 150 S 380 90, 405 60" fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-dasharray="6 7"/>
+    ${perfSvg(18, 118, 92, 112, "#8a5a2b", `<text x="64" y="182" text-anchor="middle" font-size="24" font-weight="700" fill="#fff" font-family="El Messiri,serif">1924</text>`, -8)}
+    ${perfSvg(160, 96, 96, 118, "#b3262b", `<text x="208" y="162" text-anchor="middle" font-size="24" font-weight="700" fill="#fff" font-family="El Messiri,serif">1943</text>`, 4)}
+    ${perfSvg(300, 30, 100, 124, "#2e6b3f", `<g fill="#fff"><path d="M350 58 l-16 26 h8 l-14 20 h44 l-14 -20 h8 z"/><rect x="347" y="104" width="6" height="12"/></g>`, 9)}
+    <g fill="none" stroke="var(--brand)" stroke-width="2" opacity=".7"><circle cx="128" cy="96" r="30"/><circle cx="128" cy="96" r="23"/><path d="M162 80q12-7 24 0t24 0M162 92q12-7 24 0t24 0M162 104q12-7 24 0t24 0"/></g>
+    <text x="128" y="101" text-anchor="middle" font-size="13" fill="var(--brand)" font-family="El Messiri,serif">بيروت</text></svg>`;
+  $("#app").innerHTML =
+    pageHead(
+      "تاريخ الطوابع اللبنانية",
+      PP(
+        "hl:lede:p",
+        "قصة الطوابع اللبنانية باختصار، من مكاتب البريد العثمانية والأجنبية في بيروت حتى اليوم.",
+      ) +
+        `<p class="pg-count">بالكتالوج <b class="num">${total.toLocaleString("en")}</b> طابعاً بريدياً لبنانياً.</p>`,
+      art,
+    ) +
+    `
+    <div class="wrap pg">${pageNav("history")}${histSwitch()}
+    <ol class="hx">${E.map((e) => {
+      const b = e.b && B(e.b),
+        cv = b && b.covers && b.covers[0];
+      return `<li class="hx-i" style="--c:${e.c}"><div class="hx-y"><span class="num"${PX("hl:" + e.k + ":y")}>${esc(PT("hl:" + e.k + ":y", e.y))}</span></div><div class="hx-dot" aria-hidden="true"></div>
+        <article class="hx-card">${cv != null ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("hl:" + e.k + ":t", e.t, "h2")}${PP("hl:" + e.k + ":p", e.p)}${b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
+    }).join("")}</ol>
+    ${PP("hl:note:p", "هذه لمحة مختصرة. التفاصيل الدقيقة لكل إصدار موجودة في صفحة كل طابع.", "p", "pg-note")}</div>`;
   pageWire();
 }
 
@@ -3311,7 +3476,7 @@ function showAbout() {
       "من نحن",
       PP(
         "a:lede:p",
-        "«الطوابع السورية» كتالوج مصوّر ومجاني باللغة العربية، هدفه أن يجمع كل طابع سوري في مكان واحد بصورته وأرقامه وقصته.",
+        "كتالوج مصوّر ومجاني باللغة العربية لطوابع سوريا ولبنان، هدفه أن يجمع كل طابع في مكان واحد بصورته وأرقامه وقصته.",
       ),
       art,
     ) +
@@ -3326,8 +3491,8 @@ function showAbout() {
       .map(([n, t]) => `<div><b class="num">${Number(n).toLocaleString("en")}</b><span>${t}</span></div>`)
       .join("")}</div>
     <div class="pg-cols">
-      <section class="pg-card">${PP("a:s1:t", "الفكرة", "h2")}${PP("a:s1:p", "بدأ الموقع كمشروع شخصي لجامع طوابع سوري أراد مرجعاً عربياً واضحاً لطوابع بلده. معظم الكتالوجات العالمية بلغات أجنبية وأسعارها مرتفعة، وصور الطوابع السورية مبعثرة بين المواقع والمزادات، فجمعناها هنا مرتبة حسب الفترات والسنوات.")}</section>
-      <section class="pg-card">${PP("a:s2:t", "ماذا تجد هنا", "h2")}${PL("a:s2", ["الطوابع البريدية من 1916 حتى اليوم، والطوابع المالية، وليبلات معرض دمشق الدولي، وطوابع سندريلا.", "أرقام كل طابع في كتالوجات سكوت وميشيل وإيفير وغيبونز، مع تاريخ الإصدار والأسنان والطباعة.", "«ألبومي» لتسجيل ما عندك وما ينقصك، وسوق للتجار، وبحث بالصورة."])}</section>
+      <section class="pg-card">${PP("a:s1:t", "الفكرة", "h2")}${PP("a:s1:p", "بدأ الموقع كمشروع شخصي لجامع طوابع سوري أراد مرجعاً عربياً واضحاً لطوابع بلده، ثم اتسع ليشمل طوابع لبنان لما بين البلدين من تاريخ بريدي مشترك. معظم الكتالوجات العالمية بلغات أجنبية وأسعارها مرتفعة، والصور مبعثرة بين المواقع والمزادات، فجمعناها هنا مرتبة حسب الفترات والسنوات.")}</section>
+      <section class="pg-card">${PP("a:s2:t", "ماذا تجد هنا", "h2")}${PL("a:s2", ["طوابع سوريا البريدية من 1916 حتى اليوم، والمالية، وليبلات معرض دمشق الدولي، وطوابع سندريلا.", "طوابع لبنان البريدية من 1924 حتى اليوم، والمالية وطوابع سندريلا، مع الطوابع المشتركة بين البلدين.", "أرقام كل طابع في كتالوجات سكوت وميشيل وإيفير وغيبونز، مع تاريخ الإصدار والأسنان والطباعة.", "«ألبومي» لتسجيل ما عندك وما ينقصك، وسوق للتجار، وبحث بالصورة."])}</section>
       <section class="pg-card">${PP("a:s3:t", "كيف نعمل", "h2")}${PP("a:s3:p", "كل طابع يُراجع على أكثر من كتالوج قبل نشره، والصور من مجموعتنا أو من مصادر موثوقة. إذا وجدت خطأ في رقم أو تاريخ أو صورة، أو عندك صورة لطابع ناقص، راسلنا ونصحّحه.")}</section>
       <section class="pg-card">${PP("a:s4:t", "الخصوصية", "h2")}${PL("a:s4", ["لا نطلب إلا البريد الإلكتروني لإنشاء الحساب، ولا نشاركه مع أحد.", "محتوى «ألبومي» خاص بك، ولا يراه غيرك.", "رقم التاجر يظهر على إعلاناته فقط ليتواصل معه الشاري.", "عداد الزوار يحسب عدد الزيارات فقط، دون أي معلومة عن الزائر."])}</section>
     </div>
@@ -3419,6 +3584,24 @@ function openMoreSheet() {
     if (e.target === ov) close();
   };
 }
+
+const STAMPMARK = (cls) =>
+  `<svg class="${cls}" viewBox="0 0 64 76" aria-hidden="true"><path d="${(() => {
+    let d = "M4 4";
+    const W = 56,
+      H = 68,
+      r = 2.6,
+      g = 8;
+    for (let x = 4 + g; x <= 4 + W; x += g) d += ` L${x - g / 2 - r} 4 A${r} ${r} 0 0 0 ${x - g / 2 + r} 4`;
+    d += ` L60 4`;
+    for (let y = 4 + g; y <= 4 + H; y += g) d += ` L60 ${y - g / 2 - r} A${r} ${r} 0 0 0 60 ${y - g / 2 + r}`;
+    d += " L60 72";
+    for (let x = 60 - g; x >= 4; x -= g) d += ` L${x + g / 2 + r} 72 A${r} ${r} 0 0 0 ${x + g / 2 - r} 72`;
+    d += " L4 72";
+    for (let y = 72 - g; y >= 4; y -= g) d += ` L4 ${y + g / 2 + r} A${r} ${r} 0 0 0 4 ${y + g / 2 - r}`;
+    return d + " Z";
+  })()}" fill="#fffdf7" stroke="var(--gold)" stroke-width="1.2"/><rect x="11" y="11" width="42" height="54" rx="1" fill="var(--brand)"/><g fill="none" stroke="#fffdf7" stroke-width="1.6" opacity=".95"><path d="M18 52 L32 22 L46 52 Z"/><path d="M24 44 h16 M27 37 h10"/></g><circle cx="44" cy="20" r="5" fill="var(--gold)"/></svg>`;
+document.querySelectorAll(".bmark").forEach((e) => (e.innerHTML = STAMPMARK("bm")));
 function heroArt() {
   const sar = M.books.find((b) => b.key === "sar");
   if (!sar) return "";
@@ -3470,7 +3653,7 @@ addEventListener("resize", () => {
   _lgT = setTimeout(layoutGroups, 80);
 });
 function homeLatest() {
-  const sar = M.books.find((b) => b.key === "sar");
+  const sar = M.books.find((b) => b.key === CTRYS[CTRY].modern);
   if (!sar) return "";
   const gd = new Map();
   M.stamps.forEach((s) => {
@@ -3495,13 +3678,13 @@ function homeLatest() {
   return `<section class="latest" aria-labelledby="lt-h"><div class="latest-h"><h2 id="lt-h">أحدث الإصدارات</h2><button class="more" data-ltb="${sar.i}">عرض الكل ←</button></div><div class="latest-b"><div class="rail">${tiles}</div></div></section>`;
 }
 function homeTimeline() {
-  const keys = ["arab", "fr", "man", "sy", "uar", "sar"],
-    cols = { arab: "#2f6b45", fr: "#5b5a8f", man: "#8a5a2b", sy: "#0e5249", uar: "#a8352b", sar: "#c29235" };
+  const keys = CTRYS[CTRY].tl,
+    cols = CTRYS[CTRY].cols;
   const bs = keys.map((k) => M.books.find((b) => b.key === k)).filter((b) => b && b.y0);
   if (!bs.length) return "";
   const lo = Math.min(...bs.map((b) => b.y0)),
     hi = Math.max(...bs.map((b) => b.y1));
-  return `<section class="sec"><div class="sec-h"><h2>تاريخ الطوابع السورية</h2><p>اضغط على أي فترة للدخول إليها، أو <button class="sall" data-go2="history">اقرأ القصة كاملة</button></p></div>
+  return `<section class="sec"><div class="sec-h"><h2>تاريخ الطوابع ${CTRYS[CTRY].adj}</h2><p>اضغط على أي فترة للدخول إليها، أو <button class="sall" data-go2="history">اقرأ القصة كاملة</button></p></div>
     <div class="tl">${bs.map((b) => `<button data-tlb="${b.i}" style="--c:${cols[b.key]};--w:${Math.round(Math.sqrt(Math.max(2, b.y1 - b.y0 + 1)) * 10)}"><b>${esc(b.n)}</b><span class="num"><bdi dir="ltr">${b.y0}–${b.y1}</bdi> · ${b.cnt.toLocaleString("en")} طابع</span></button>`).join("")}</div>
     <div class="tl-l num"><span>${lo}</span><span>${hi}</span></div></section>`;
 }
@@ -3537,16 +3720,20 @@ function homeRecent() {
 }
 function showHome(anchor) {
   view = { kind: "home" };
-  const years = M.cats.flatMap((c) => [c.y0, c.y1]).filter(Boolean);
+  const years = M.cats
+    .filter((c) => bookIn(M.bookBy[c.b]) || (c.shared && CTRY === "lb"))
+    .flatMap((c) => [c.y0, c.y1])
+    .filter(Boolean);
   const card = (
     c,
   ) => `<button class="card" data-c="${c.i}">${editing ? `<span class="cedit" data-cedit="${c.i}" role="button" title="تعديل القسم أو حذفه" aria-label="تعديل القسم أو حذفه">✎</span>` : ""}<span class="im" ${!c.cover && c.coverK != null ? `data-ck="${c.coverK}"` : ""}>${c.cover ? `<img src="${c.cover}" alt="" loading="lazy">` : c.coverK == null ? '<span class="nocov">لا توجد صور بعد</span>' : ""}</span>
     <span class="bd"><span class="t"${tx(c.tk + ":n")}>${esc(c.n)}</span><span class="d"${tx(c.tk + ":d")}>${esc(c.d)}</span>
     <span class="mt"><span class="c num">${c.cnt.toLocaleString("en")} طابع</span><span class="num">${c.y0 ? `<bdi dir="ltr">${c.y0 === c.y1 ? c.y0 : c.y0 + "–" + c.y1}</bdi>` : "بدون تاريخ"}</span></span></span></button>`;
   $("#app").innerHTML = `<section class="hero hero-m">${MOSAIC}<div class="wrap"><div class="hero-t">
-      <img class="hero-logo" src="assets/img/logo.webp" width="760" height="518" alt="" fetchpriority="high">
-      <h1 class="vh"${tx("hero:h")}>${esc(T("hero:h", "الطوابع السورية"))}</h1>
-      <p${tx("hero:p")}>${esc(T("hero:p", "كتالوج مصوّر للطوابع السورية: البريدية والمالية وليبلات معرض دمشق الدولي وطوابع سندريلا، مع صورة كل طابع ورقمه وسنة إصداره."))}</p>
+      ${STAMPMARK("hero-mark")}
+      <h1 class="wm"${tx("site:n")}>${esc(T("site:n", "الطوابع السورية"))}</h1>
+      <div class="ctry hero-ctry" role="group" aria-label="اختر البلد"><button data-cs="sy" aria-pressed="${CTRY === "sy"}">طوابع سوريا</button><button data-cs="lb" aria-pressed="${CTRY === "lb"}">طوابع لبنان</button></div>
+      <p${tx("hero:p")}>${esc(T("hero:p", "كتالوج مصوّر لطوابع سوريا ولبنان: البريدية والمالية وطوابع سندريلا، مع صورة كل طابع وأرقامه في الكتالوجات وسنة إصداره."))}</p>
       <label class="hsearch"><span hidden>بحث</span><input id="hq" type="search" placeholder="ابحث بالفئة أو الرقم أو اسم المجموعة، مثل: مكافحة السل 1955" autocomplete="off">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></label>
       <button type="button" class="imgs-cta" data-imgs><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg><span>عندك طابع وما بتعرفو؟ ابحث بصورتو</span></button>
@@ -3560,13 +3747,17 @@ function showHome(anchor) {
         <button class="disc-c" data-go2="sources" style="--c:#1f4f8a"><svg viewBox="0 0 120 80" aria-hidden="true"><rect x="10" y="70" width="100" height="5" fill="#8a5a2b"/><rect x="18" y="18" width="16" height="52" fill="#9b2f2f"/><rect x="37" y="24" width="16" height="46" fill="#1f4f8a"/><rect x="56" y="14" width="16" height="56" fill="#c8a03a"/><rect x="75" y="22" width="16" height="48" fill="#2d5b3b"/><rect x="94" y="30" width="14" height="40" fill="#5b3f73"/></svg><b>المصادر</b><span>الكتالوجات والمراجع اللي منعتمد عليها.</span></button>
       </div></section>
       <section class="sec"><div class="kpis">
-        <div><b class="num">${M.stamps.filter((s) => !s.hidden).length.toLocaleString("en")}</b><span>طابع في الكتالوج</span></div>
-        <div><b class="num">${M.stamps.filter((s) => !s.hidden && (s.img || Number.isInteger(s.i))).length.toLocaleString("en")}</b><span>طابع مصوّر</span></div>
-        <div><b class="num">${M.books.filter((b) => b.cnt).length}</b><span>كتالوج</span></div>
+        <div><b class="num">${M.stamps.filter((s) => !s.hidden && stampIn(s)).length.toLocaleString("en")}</b><span>طابع ${CTRYS[CTRY].adj.replace(/ة$/, "")} في الكتالوج</span></div>
+        <div><b class="num">${M.stamps.filter((s) => !s.hidden && stampIn(s) && (s.img || Number.isInteger(s.i))).length.toLocaleString("en")}</b><span>طابع مصوّر</span></div>
+        <div><b class="num">${M.books.filter((b) => b.cnt && bookIn(b)).length}</b><span>كتالوج</span></div>
         <div><b class="num"><bdi dir="ltr">${Math.min(...years)}–${Math.max(...years)}</bdi></b><span>الفترة</span></div></div></section>
       <section class="sec" id="sections">
         <div class="sec-h"><h2>الكتالوجات</h2></div>
-        <div class="cards books kinds">${KORDER.map(kindCard).join("")}${editing ? '<button class="card addcat" id="addkind"><span class="plus">＋</span>إضافة تصنيف جديد</button>' : ""}</div></section>
+        <div class="cards books kinds">${KORDER.filter((k) => editing || kindBooks(k).some((b) => b.cnt))
+          .map(kindCard)
+          .join(
+            "",
+          )}${editing ? '<button class="card addcat" id="addkind"><span class="plus">＋</span>إضافة تصنيف جديد</button>' : ""}</div></section>
       <section class="about" id="info"><h3>عن الكتالوج</h3>
         <p>يضمّ الموقع الطوابع البريدية السورية مقسّمةً حسب الفترة، والطوابع المالية موزّعةً على ستة كتالوجات، وليبلات معرض دمشق الدولي، وطوابع سندريلا، ومرتّبةً داخل كل كتالوج في أقسامه ومجموعاته الأصلية، ولكل طابع صورته وفئته ورقمه وسنة إصداره.</p>
         <p><span class="badge f">فرق</span> طابع له أكثر من نوع أو يختلف عن طوابع مشابهة في اللون أو التوشيح أو الورق، ويظهر شرح الفرق في «دليل الفروقات» عند فتح الطابع.</p>
@@ -3734,6 +3925,7 @@ function catYears(ci) {
 function showCat(ci, yi) {
   const c = M.catBy[ci];
   if (!c) return showHome();
+  if (!(c.shared && CTRY === "lb") && !bookIn(M.bookBy[c.b])) setCtry(M.bookBy[c.b].country || "sy");
   const ys = catYears(ci),
     all = yi == null || yi === "all",
     y = all ? -1 : Math.min(+yi, ys.length - 1);
@@ -4150,7 +4342,7 @@ function renderStamps(el, list, { yearSep, catSep } = {}) {
     }
     const hp = Number.isInteger(s.i) || !!s.img;
     const fd = (s.f || []).find((x) => !/^النوع \(/.test(x));
-    html += `<button class="st${s.moved ? " moved" : ""}${selS.has(s.id) ? " ssel-on" : ""}" data-k="${s.k}"><span class="mv" data-mv="${s.k}" role="button" aria-label="نقل الطابع" title="نقل الطابع">⇄</span><span class="mv se" data-se="${s.k}" role="button" aria-label="تعديل الطابع أو صورته" title="تعديل الطابع أو صورته">✎</span>${s.custom ? '<span class="badge add">مضاف</span>' : ""}${s.ximgs && s.ximgs.length ? `<span class="badge pics" title="صور إضافية">${s.ximgs.length + 1} صور</span>` : ""}<span class="ordb"><span role="button" data-ord="-1" data-ok="${s.k}" title="تقديم الطابع" aria-label="تقديم الطابع">→</span><span role="button" data-ord="1" data-ok="${s.k}" title="تأخير الطابع" aria-label="تأخير الطابع">←</span></span><span class="ssel" title="تحديد الطابع"><input type="checkbox" data-ssel="${s.k}" ${selS.has(s.id) ? "checked" : ""} aria-label="تحديد الطابع"></span>${s.e ? '<span class="badge e">خطأ</span>' : s.f ? '<span class="badge f">فرق</span>' : ""}
+    html += `<button class="st${s.moved ? " moved" : ""}${selS.has(s.id) ? " ssel-on" : ""}" data-k="${s.k}"><span class="mv" data-mv="${s.k}" role="button" aria-label="نقل الطابع" title="نقل الطابع">⇄</span><span class="mv se" data-se="${s.k}" role="button" aria-label="تعديل الطابع أو صورته" title="تعديل الطابع أو صورته">✎</span>${s.custom ? '<span class="badge add">مضاف</span>' : ""}${s.add && !s.custom ? '<span class="badge rv" title="أُضيف من لائحة المراجعة (من كولنكت، بلا صورة)">للمراجعة</span>' : ""}${s.ximgs && s.ximgs.length ? `<span class="badge pics" title="صور إضافية">${s.ximgs.length + 1} صور</span>` : ""}<span class="ordb"><span role="button" data-ord="-1" data-ok="${s.k}" title="تقديم الطابع" aria-label="تقديم الطابع">→</span><span role="button" data-ord="1" data-ok="${s.k}" title="تأخير الطابع" aria-label="تأخير الطابع">←</span></span><span class="ssel" title="تحديد الطابع"><input type="checkbox" data-ssel="${s.k}" ${selS.has(s.id) ? "checked" : ""} aria-label="تحديد الطابع"></span>${s.e ? '<span class="badge e">خطأ</span>' : s.f ? '<span class="badge f">فرق</span>' : ""}
       ${s.img ? `<span class="ph"><img src="${s.img}" alt="${esc(s.v)}"></span>` : `<span class="ph ${hp ? "load" : "none"}" data-p="${hp ? s.t : ""}">${hp ? "" : "لا تتوفر صورة"}</span>`}
       <span class="in"><span class="v"${tx("s:" + s.id + ":v")}>${esc(s.v) || (s.e ? "خطأ" : "—")}</span>${fd ? `<span class="df">${esc(fd)}</span>` : ""}${s.q ? `<span class="cd qn">${esc(s.q)} نسخة</span>` : s.c && s.c !== s.v ? `<span class="cd">${esc(s.c)}</span>` : ""}</span></button>`;
   });

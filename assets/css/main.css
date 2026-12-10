@@ -1558,6 +1558,14 @@ footer .wrap {
   background: var(--add-bg);
   color: var(--add);
 }
+.badge.rv {
+  display: none;
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.edit-on .badge.rv {
+  display: inline-block;
+}
 .dlg .pv {
   display: grid;
   place-items: center;
@@ -4248,5 +4256,116 @@ footer .wrap {
   .moresh,
   .moresh-b {
     transition: none;
+  }
+}
+
+/* ===== countries & wordmark ===== */
+.bmark svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.bmark {
+  width: 30px;
+  height: 36px;
+  flex: none;
+  background: no-repeat center/contain;
+}
+.brand .brandtx {
+  display: grid !important;
+}
+.brand .nm {
+  font-family: var(--display);
+  font-size: 20px;
+  color: var(--brand);
+  font-weight: 700;
+}
+.ctry {
+  display: inline-flex;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  flex: none;
+}
+.ctry button {
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ctry button[aria-pressed="true"] {
+  background: var(--brand);
+  color: #fff;
+}
+.top-ctry {
+  margin-inline-start: 6px;
+}
+.hero-mark {
+  width: 74px;
+  height: 88px;
+  margin: 0 auto 6px;
+  display: block;
+  filter: drop-shadow(0 8px 14px rgb(60 40 10/0.15));
+  transform: rotate(-4deg);
+}
+.wm {
+  font-family: var(--display);
+  font-size: clamp(40px, 7vw, 76px);
+  line-height: 1.1;
+  margin: 0 0 12px;
+  color: var(--brand);
+  letter-spacing: 0;
+}
+.hero-ctry {
+  margin: 0 auto 14px;
+}
+.hero-ctry button {
+  font-size: 15px;
+  padding: 8px 18px;
+}
+.pg-ctry {
+  margin: 0 0 20px;
+}
+.shb {
+  display: inline-block;
+  align-self: start;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #5b5a8f;
+  background: color-mix(in srgb, #5b5a8f 12%, transparent);
+  border-radius: 999px;
+  padding: 1px 9px;
+  margin-bottom: 4px;
+}
+.shnote {
+  background: color-mix(in srgb, #5b5a8f 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, #5b5a8f 25%, var(--line));
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  .top-ctry button {
+    padding: 4px 9px;
+    font-size: 12.5px;
+  }
+  .brand .nm {
+    font-size: 17px;
+  }
+  .bmark {
+    width: 24px;
+    height: 29px;
+  }
+}
+@media (max-width: 420px) {
+  .brand .brandtx {
+    display: none !important;
   }
 }
