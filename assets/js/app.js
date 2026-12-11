@@ -134,6 +134,9 @@ function watchThumbs(root) {
   );
   all.forEach((ph) => phObs.observe(ph));
 }
+try {
+  new ResizeObserver(() => setTopH()).observe(document.getElementById("top"));
+} catch (e) {}
 function setTopH() {
   document.documentElement.style.setProperty("--toph", $("#top").offsetHeight + "px");
 }
@@ -850,7 +853,38 @@ async function initEditing() {
   }
   if (window.albGateEdit) albGateEdit();
 }
+function scrollAnchor() {
+  const th = $("#top").offsetHeight;
+  for (const e of document.querySelectorAll("#app .st[data-k]")) {
+    const r = e.getBoundingClientRect();
+    if (r.height && r.top >= th - 4) return { sel: '.st[data-k="' + e.dataset.k + '"]', y: r.top };
+  }
+  for (const e of document.querySelectorAll("#app .grp[data-gi]")) {
+    const r = e.getBoundingClientRect();
+    if (r.height && r.bottom > th + 8) return { sel: '.grp[data-gi="' + e.dataset.gi + '"]', y: r.top };
+  }
+  return null;
+}
+function scrollRestore(a, y0) {
+  const go = () => {
+    const e = a && document.querySelector("#app " + a.sel);
+    if (e) scrollTo(0, e.getBoundingClientRect().top + scrollY - a.y);
+    else scrollTo(0, y0);
+  };
+  let stop = false;
+  const st = () => {
+    stop = true;
+  };
+  ["wheel", "touchstart", "keydown", "mousedown"].forEach((t) =>
+    addEventListener(t, st, { once: true, passive: true }),
+  );
+  go();
+  requestAnimationFrame(() => !stop && go());
+  [80, 200, 400, 700, 1100, 1600].forEach((ms) => setTimeout(() => !stop && go(), ms));
+}
 function setEditing(on) {
+  const _a = scrollAnchor(),
+    _y = scrollY;
   editing = on;
   document.body.classList.toggle("tx-on", on);
   $("#etx").setAttribute("aria-pressed", String(on));
@@ -859,6 +893,7 @@ function setEditing(on) {
   setTopH();
   route();
   updSelBar();
+  scrollRestore(_a, _y);
 }
 $("#themebtn").onclick = () => {
   const dark = document.documentElement.getAttribute("data-theme") !== "dark";
@@ -3390,6 +3425,23 @@ function showHistory() {
 function histSwitch() {
   return `<div class="ctry pg-ctry" role="group" aria-label="البلد"><button data-cs="sy" aria-pressed="${CTRY === "sy"}">تاريخ الطوابع السورية</button><button data-cs="lb" aria-pressed="${CTRY === "lb"}">تاريخ الطوابع اللبنانية</button></div>`;
 }
+function pmSvg(txt, n, ar) {
+  const id = "pm" + Math.random().toString(36).slice(2, 7),
+    rot = [-14, 9, -5, 16][n % 4],
+    d =
+      ["12", "3", "27", "8"][n % 4] +
+      " " +
+      ["VI", "XI", "II", "IX"][n % 4] +
+      " " +
+      ["08", "11", "96", "13"][n % 4],
+    L = txt.length;
+  return `<svg viewBox="0 0 120 120" width="104" height="104" direction="ltr" aria-label="${esc(txt)}" role="img"><defs><path id="${id}" d="M19 60 a41 41 0 1 1 82 0"/><path id="${id}b" d="M15 60 a45 45 0 0 0 90 0"/></defs>
+  <g transform="rotate(${rot} 60 60)" fill="none" stroke="var(--pm)" stroke-width="2.4"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="31" stroke-width="1.4"/>
+  <text font-family="Arial,sans-serif" font-weight="700" font-size="${L > 14 ? 9.5 : L > 9 ? 11 : 12.5}" letter-spacing="${L > 14 ? 0.4 : 1.5}" fill="var(--pm)" stroke="none" text-anchor="middle"><textPath href="#${id}" startOffset="50%">${esc(txt)}</textPath></text>
+  ${ar ? `<text font-family="Amiri,'Noto Naskh Arabic',serif" font-weight="700" font-size="13" fill="var(--pm)" stroke="none" text-anchor="middle" direction="rtl"><textPath href="#${id}b" startOffset="50%">${esc(ar)}</textPath></text>` : ""}
+  <text x="60" y="64" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="11" fill="var(--pm)" stroke="none">${d}</text>
+  <path d="M38 50h44M38 70h44" stroke-width="1.2"/></g></svg>`;
+}
 function showHistoryLb() {
   view = { kind: "page" };
   document.body.classList.remove("home");
@@ -3398,10 +3450,58 @@ function showHistoryLb() {
     {
       k: "lb-ott",
       b: null,
-      y: "قبل 1918",
-      t: "العهد العثماني",
+      y: "1841 – 1914",
+      t: "البريد العثماني",
       c: "#6b5b3e",
-      p: "كان لبنان جزءاً من الدولة العثمانية، فاستُعملت الطوابع العثمانية في مكاتب بريده، ويُعرف الطابع المستعمل في لبنان من ختم مدينته كبيروت وطرابلس وصيدا وزحلة. ولأن بيروت ميناء كبير، فتحت فيها فرنسا والنمسا وروسيا وبريطانيا وألمانيا مكاتب بريد بطوابعها، ومنها طوابع «LEVANT» الفرنسية، حتى أغلقها العثمانيون مع الحرب العالمية الأولى.",
+      p: "افتُتح أول مكتب بريد عثماني للعموم في بيروت سنة 1841، بعد أن نظّمت الدولة العثمانية بريدها البري واحتكرت النقل إلى الداخل. ومنذ صدور أول طابع عثماني سنة 1863 صارت الطوابع العثمانية هي المستعملة في مدن لبنان وقراه، ولا يُعرف الطابع المستعمل هنا إلا من ختم مكتبه، لذلك يهتم الجامعون بالأختام أكثر من الطوابع نفسها.",
+      l: [
+        "1841: أول مكتب بريد عثماني مفتوح للعموم في بيروت.",
+        "1863: أول طابع عثماني، واستُعمل في كل مكاتب البلاد.",
+        "كثير من الأختام العثمانية في لبنان بلغتين، العثمانية والفرنسية، مثل «BEYROUTH».",
+        "في بيروت أختام لفروع خاصة: محطة القطار «Gare» والمرفأ «Quais» وحديقة الحرية، وأختام بيضوية للفروع.",
+        "لجبل لبنان نوع ختم خاص به استعمله نحو اثني عشر مكتباً مثل بحمدون، وأختام القرى الصغيرة مثل بيت شباب وصوفر وبعبدا نادرة جداً.",
+        "من البلدات التي عُرفت لها أختام: طرابلس وصيدا وصور وزحلة وجونية وجزين وعاليه وبرمانا وبيت الدين ومرجعيون وراشيا وبعلبك.",
+      ],
+      pm: [
+        ["BEYROUTH", "بيروت", "بيروت"],
+        ["ZAHLE", "زحلة", "زحله"],
+        ["TRIPOLI SYRIE", "طرابلس", "طرابلس"],
+        ["SAIDA", "صيدا", "صيدا"],
+      ],
+    },
+    {
+      k: "lb-fpo",
+      b: null,
+      y: "1845 – 1914",
+      t: "مكاتب البريد الأجنبية في بيروت",
+      c: "#7a6a8a",
+      p: "لأن بيروت ميناء كبير، فتحت فيها الدول الأوروبية مكاتب بريد تنقل البريد بحراً على سفنها، وكانت تبيع طوابعها الخاصة وتختمها بأختامها. ومنذ 1885 صارت هذه المكاتب توشّح طوابعها بقيمة بالقرش العثماني، وأغلقها العثمانيون كلها مع دخولهم الحرب العالمية الأولى سنة 1914.",
+      l: [
+        "النمسا: أقدمها، منذ 1845 مع شركة «لويد»، وطوابعها منذ 1864. أختامها «BERUTTI» بالإيطالية أولاً، ثم «BEIRUTH» ثم «BEIRUT ÖSTERR. POST».",
+        "فرنسا: طوابعها مستعملة منذ 1857 وختمها «BEYROUTH». استعملت طوابع فرنسا العادية حتى 1884، ثم طوابع موشّحة بالقرش، ثم طوابع «LEVANT» الخاصة منذ 1902.",
+        "روسيا: مكتب شركة الملاحة الروسية ROPiT منذ 1865، وكان وكلاؤها يختمون بريد السفن بالرقم 783. وفي 1909 وُشّحت طوابعها باسم «Beyrouth».",
+        "مصر: مكتب قصير العمر بين 1870 و1872.",
+        "بريطانيا: من 1873، طوابع بريطانية موشّحة بالقرش وختمها «BEYROUT».",
+        "ألمانيا: من 1 آذار 1900، وختمها «BEIRUT DEUTSCHE POST»، وكان لإيطاليا مكتب أيضاً.",
+      ],
+      pm: [
+        ["BEYROUTH", "فرنسا"],
+        ["BEIRUT ÖSTERR. POST", "النمسا"],
+        ["BEYROUT", "بريطانيا"],
+        ["BEIRUT DEUTSCHE POST", "ألمانيا"],
+      ],
+    },
+    {
+      k: "lb-ww1",
+      b: null,
+      y: "1914 – 1918",
+      t: "سنوات الحرب العالمية الأولى",
+      c: "#5e4b3c",
+      p: "بعد إغلاق المكاتب الأجنبية بقي البريد العثماني وحده. ولصعوبة طباعة طوابع جديدة وُشّحت طوابع قديمة بسنة إعادة الإصدار داخل هلال تحت نجمة، ثم صدرت سنة 1916 سلسلة عثمانية جديدة طُبعت في فيينا. وبقيت هذه الطوابع مستعملة حتى انسحاب العثمانيين في أواخر أيلول 1918.",
+      l: [
+        "من تلك السنوات بطاقات بريد عسكري أُرسلت من بعلبك وغيرها، ومنها بطاقة مؤرخة في 8 كانون الثاني 1918.",
+        "وظهرت أختام لمكاتب لم تكن مسجّلة من قبل، مثل ختم دوما سنة 1917.",
+      ],
     },
     {
       k: "lb-shared",
@@ -3409,25 +3509,113 @@ function showHistoryLb() {
       y: "1918 – 1923",
       t: "الفترة المشتركة مع سوريا",
       c: "#5b5a8f",
-      p: "بعد خروج العثمانيين استُعملت طوابع الحملة البريطانية E.E.F لفترة قصيرة، ثم الطوابع الفرنسية الموشّحة بأحرف T.E.O منذ أواخر 1919، فـ O.M.F. Syrie بين 1920 و1922، ثم «سوريا – لبنان الكبير» عام 1923. وكانت هذه الطوابع مشتركة بين سوريا ولبنان.",
+      p: "بعد خروج العثمانيين استُعملت الطوابع البريطانية ثم طوابع الحملة البريطانية E.E.F نحو سنة، ثم الطوابع الفرنسية الموشّحة بأحرف T.E.O أي «أراضي العدو المحتلة» منذ أواخر 1919. وبين 1920 و1922 وُشّحت بأحرف O.M.F أي «الاحتلال العسكري الفرنسي»، وفي 1923 بعبارة «Syrie – Grand Liban». وكانت كل هذه الطوابع مشتركة بين سوريا ولبنان.",
+    },
+    {
+      k: "lb-gl",
+      b: "lb-man",
+      y: "1924 – 1926",
+      t: "دولة لبنان الكبير",
+      c: "#8a5a2b",
+      p: "سنة 1924 انفصلت إدارة البريد اللبنانية عن السورية، فصدرت طوابع فرنسية موشّحة بعبارة «GRAND LIBAN» وبقيمة بالقرش، ثم بالفرنسية والعربية. وفي 1925 صدرت أول سلسلة لبنانية مصوّرة، وعليها الأرزة ومناظر بيروت وطرابلس وبعلبك وصور وصيدا وزحلة.",
+      l: [
+        "1924: أول طوابع بريد جوي، بتوشيح «Poste par Avion».",
+        "1924: توشيح طوابع الألعاب الأولمبية في باريس.",
+        "21 شباط 1925: قرار بطوابع أساسية خاصة لكل من سوريا ولبنان الكبير.",
+        "1926: طوابع خيرية موشّحة لإعانة اللاجئين «Secours aux Réfugiés».",
+      ],
     },
     {
       k: "lb-man",
+      pk: ["1937", "الرئيس إده"],
       b: "lb-man",
-      y: "1924 – 1942",
-      t: "لبنان الكبير وعهد الانتداب",
-      c: "#8a5a2b",
-      p: "عام 1924 انفصلت إدارة البريد اللبنانية، فصدرت طوابع فرنسية موشّحة بعبارة «لبنان الكبير»، ثم في آذار 1925 أول سلسلة لبنانية مصوّرة تحمل الأرزة ومناظر المدن والآثار. ومع دستور 1926 قامت الجمهورية اللبنانية، فحملت الطوابع اسمها تحت الانتداب الفرنسي.",
+      y: "1926 – 1943",
+      t: "الجمهورية اللبنانية تحت الانتداب",
+      c: "#a0662c",
+      p: "قامت الجمهورية اللبنانية بدستور أيار 1926، فوُشّحت طوابع 1925 سنة 1927 بعبارة «République Libanaise»، وأُضيفت إليها «الجمهورية اللبنانية» بالعربية سنة 1928. ثم صدرت سنة 1930 أول طوابع أساسية باسم الجمهورية، وتتالت بعدها الإصدارات التذكارية والجوية.",
+      l: [
+        "1930: مؤتمر الحرير، من أوائل الطوابع التذكارية اللبنانية.",
+        "1937: سلسلة الأرزة والرئيس إميل إده ومناظر محلية.",
+        "1938: الذكرى العاشرة لأول خط جوي بين فرنسا ولبنان.",
+        "1939: طوابع طُبعت في المطبعة الكاثوليكية في بيروت بدل باريس.",
+      ],
     },
     {
-      k: "lb-ind",
+      k: "lb-indep",
       b: "lb-ind",
-      y: "1943 – اليوم",
-      t: "الجمهورية اللبنانية",
+      y: "1941 – 1946",
+      t: "الاستقلال",
       c: "#b3262b",
-      p: "مع الاستقلال في 22 تشرين الثاني 1943 بدأت طوابع الدولة المستقلة، وعرف لبنان في الخمسينات والستينات عصراً ذهبياً من الإصدارات الملوّنة والبريد الجوي الغزير. ثم قلّت الإصدارات خلال الحرب الأهلية (1975 – 1990)، قبل أن تعود بعدها، ومع الأزمة الاقتصادية منذ 2019 صارت قيم الطوابع بآلاف الليرات.",
+      p: "أُعلن استقلال لبنان في تشرين الثاني 1941، وصدرت سنة 1942 طوابع الذكرى الأولى للإعلان. وفي 22 تشرين الثاني 1943 تحقق الاستقلال بعد أزمة اعتقال الرئيس بشارة الخوري ورفاقه، فصدرت سنة 1944 طوابع الذكرى الأولى لعودة الرئيس.",
+      l: [
+        "1945: أول طابع ضريبة بريدية لصالح الجيش، وهو طابع مالي موشّح.",
+        "1946: العلم اللبناني على الطوابع أول مرة، في إصدار «النصر».",
+        "1946: انضمام لبنان إلى الاتحاد البريدي العالمي.",
+        "1947: طوابع جلاء القوات الأجنبية عن لبنان، وصار اسم «Liban» هو المكتوب على الطوابع.",
+      ],
+    },
+    {
+      k: "lb-gold",
+      pk: ["1948", "لليونسكو"],
+      b: null,
+      y: "1947 – 1974",
+      t: "العصر الذهبي",
+      c: "#2e6b3f",
+      p: "عرف لبنان في هذه الفترة أغزر إصداراته وأجملها: الأرزة والآثار والمصايف والمؤتمرات الدولية التي استضافتها بيروت. وكان البريد الجوي هو الغالب، ففي الستينات صدرت أغلب المجموعات بطوابع بريد جوي.",
+      l: [
+        "1948: الاجتماع الثالث لليونسكو في بيروت، وطوابع ضريبة بريدية لإعانة فلسطين.",
+        "1950: مؤتمر المغتربين اللبنانيين.",
+        "1956 – 1962: طوابع ضريبة بريدية لمنكوبي الزلزال ثم لإعادة الإعمار.",
+        "1974: صدرت متأخرةً طوابع لمناسبات 1971 و1972، كأولمبياد ميونيخ.",
+      ],
+    },
+    {
+      k: "lb-war",
+      pk: ["1983", "جبران"],
+      b: null,
+      y: "1975 – 1990",
+      t: "الحرب الأهلية",
+      c: "#5a5f66",
+      p: "مع اندلاع الحرب سنة 1975 كادت الإصدارات تتوقف، فمرّت سنوات كاملة بلا طوابع جديدة، وكان أغلب ما صدر قليلاً أو توشيحاً لطوابع سابقة. وانتهى عهد طوابع البريد الجوي المنفصلة في أوائل الثمانينات.",
+      l: [
+        "1975: آخر إصدار قبل التوقف، «بيروت المدينة الجامعية».",
+        "1976 – 1977: لا إصدارات، ثم عادت سنة 1978 بطوابع سابقة موشّحة بألوان مختلفة.",
+        "1983: الذكرى المئوية لميلاد جبران خليل جبران.",
+        "1988: صارت القيمة تُكتب بالليرة اللبنانية «L.L.» و«ل.ل».",
+      ],
+    },
+    {
+      k: "lb-post",
+      pk: ["1993", "للاستقلال"],
+      b: null,
+      y: "1993 – 2018",
+      t: "ما بعد الحرب وليبان بوست",
+      c: "#1f5f8b",
+      p: "بعد الحرب عادت الإصدارات تدريجياً، وفي 1998 تسلّمت شركة «ليبان بوست» الخاصة إدارة البريد بعقد تشغيل، وصارت هي التي تصمّم الطوابع وتصدرها. ومنذ ذلك الحين صار للبنان برنامج إصدارات سنوي فيه الشخصيات والتراث والطبيعة والمناسبات.",
+      l: [
+        "1993: الذكرى الخمسون للاستقلال.",
+        "1999: توشيح طوابع 1993 – 1998 بزخرفة رباعية.",
+        "منذ 2014: مشاركة في إصدارات «يوروميد» المتوسطية المشتركة.",
+        "2016: الذكرى السبعون لانضمام لبنان إلى الاتحاد البريدي العالمي، وسلسلة شهداء الاستقلال.",
+      ],
+    },
+    {
+      k: "lb-crisis",
+      pk: ["2020", "انفجار"],
+      b: null,
+      y: "2019 – اليوم",
+      t: "زمن الأزمة",
+      c: "#c29235",
+      p: "مع الانهيار الاقتصادي منذ 2019 فقدت الليرة معظم قيمتها، فصارت قيم الطوابع بآلاف الليرات، ولجأ البريد إلى توشيح طوابع قديمة بقيم جديدة. ورغم ذلك استمرت الإصدارات التي توثّق أحداث البلد وشخصياته.",
+      l: [
+        "2020: طابع لإعادة إعمار بيروت بعد انفجار 4 آب، وآخر لأبطال جائحة كورونا، ومئوية لبنان الكبير.",
+        "2021: النشيد الوطني اللبناني والأخوان رحباني.",
+        "2025: توشيح عشرات الطوابع من إصدارات 2008 – 2012 بقيم جديدة، وسلسلة أساسية جديدة «قرى من لبنان»، ومعرض بيروت الأول للطوابع.",
+        "2026: الرئيس جوزاف عون، وزيارة البابا لاون الرابع عشر.",
+      ],
     },
   ];
+  const firstB = new Set();
   const total = M.stamps.filter(
     (s) => !s.hidden && stampIn(s) && (M.bookBy[M.catBy[s.cat].b] || {}).kind === "postal",
   ).length;
@@ -3442,8 +3630,8 @@ function showHistoryLb() {
     pageHead(
       "تاريخ الطوابع اللبنانية",
       PP(
-        "hl:lede:p",
-        "قصة الطوابع اللبنانية باختصار، من مكاتب البريد العثمانية والأجنبية في بيروت حتى اليوم.",
+        "hl:lede2:p",
+        "قصة البريد والطوابع في لبنان على مدى قرنين تقريباً: من أول مكتب بريد عثماني في بيروت ومكاتب الدول الأجنبية، مروراً بالانتداب والاستقلال والعصر الذهبي والحرب، حتى أزمة اليوم.",
       ) +
         `<p class="pg-count">بالكتالوج <b class="num">${total.toLocaleString("en")}</b> طابعاً بريدياً لبنانياً.</p>`,
       art,
@@ -3451,12 +3639,25 @@ function showHistoryLb() {
     `
     <div class="wrap pg">${pageNav("history")}${histSwitch()}
     <ol class="hx">${E.map((e) => {
-      const b = e.b && B(e.b),
-        cv = b && b.covers && b.covers[0];
+      const first = !!e.b && !firstB.has(e.b);
+      if (first) firstB.add(e.b);
+      const b = e.b && B(e.b);
+      let cv = first && b && b.covers && b.covers[0];
+      if (e.pk) {
+        const s = M.stamps.find(
+          (s) =>
+            !s.hidden &&
+            (s.img || Number.isInteger(s.i)) &&
+            stampIn(s) &&
+            String(M.groups[s.g].year || "") === e.pk[0] &&
+            (M.groups[s.g].t || "").includes(e.pk[1]),
+        );
+        if (s) cv = s.k;
+      }
       return `<li class="hx-i" style="--c:${e.c}"><div class="hx-y"><span class="num"${PX("hl:" + e.k + ":y")}>${esc(PT("hl:" + e.k + ":y", e.y))}</span></div><div class="hx-dot" aria-hidden="true"></div>
-        <article class="hx-card">${cv != null ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("hl:" + e.k + ":t", e.t, "h2")}${PP("hl:" + e.k + ":p", e.p)}${b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
+        <article class="hx-card">${cv || cv === 0 ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("hl:" + e.k + ":t", e.t, "h2")}${PP("hl:" + e.k + ":p", e.p)}${e.l ? PL("hl:" + e.k + ":l", e.l) : ""}${e.pm ? `<div class="hx-pm">${e.pm.map(([a, c, r], n) => `<figure>${pmSvg(a, n, r)}<figcaption>${esc(c)}</figcaption></figure>`).join("")}<small class="hx-pmn">رسم توضيحي لشكل الختم، والتاريخ فيه للمثال.</small></div>` : ""}${first && b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
     }).join("")}</ol>
-    ${PP("hl:note:p", "هذه لمحة مختصرة. التفاصيل الدقيقة لكل إصدار موجودة في صفحة كل طابع.", "p", "pg-note")}</div>`;
+    ${PP("hl:note:p", "التواريخ والأرقام مأخوذة من الكتالوجات ومن مراجع تاريخ البريد اللبناني. التفاصيل الدقيقة لكل إصدار موجودة في صفحة كل طابع.", "p", "pg-note")}</div>`;
   pageWire();
 }
 
@@ -3629,14 +3830,25 @@ function layoutGroups() {
   b.querySelectorAll(":scope>.grp").forEach((g) => {
     const grid = g.querySelector(":scope>.grid");
     const n = grid ? grid.querySelectorAll(":scope>.st").length : 0;
-    const wide = !!g.querySelector(":scope .grp.sub") || !!g.querySelector(":scope>.gnote") || n === 0;
+    const wide =
+      !!g.querySelector(":scope .grp.sub") || !!g.querySelector(":scope>.gnote") || n === 0 || n > 4;
+    const tsp = g.querySelector(":scope>h3>span[data-tx]"),
+      tl = tsp ? tsp.textContent.trim().length : 0;
+    if (tsp && !tsp.title) tsp.title = tsp.textContent.trim();
     g.classList.toggle("gwide", wide);
-    g.style.setProperty("--n", Math.max(1, n));
+    g.style.setProperty("--n", Math.max(1, n, wide ? 1 : Math.min(2, Math.ceil(tl / 34))));
   });
   const kids = [...b.children];
   const need = [];
   kids.forEach((el, i) => {
-    if (el.classList.contains("yearsep") && i > 0 && !kids[i - 1].classList.contains("gfill")) need.push(el);
+    if (
+      (el.classList.contains("yearsep") || el.classList.contains("gwide")) &&
+      i > 0 &&
+      !kids[i - 1].classList.contains("gfill") &&
+      !kids[i - 1].classList.contains("gwide") &&
+      !kids[i - 1].classList.contains("yearsep")
+    )
+      need.push(el);
   });
   need.forEach((el) => el.insertAdjacentHTML("beforebegin", '<i class="gfill" aria-hidden="true"></i>'));
   const last = b.lastElementChild;

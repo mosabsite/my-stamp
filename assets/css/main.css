@@ -1728,6 +1728,31 @@ footer .wrap {
 .ebar .sp {
   flex: 1;
 }
+.top .ebar {
+  border-top: 1px solid rgb(0 0 0/0.12);
+}
+@media (max-width: 700px) {
+  .ebar .wrap > span:not([class]):not([id]) {
+    display: none;
+  }
+  .ebar .wrap {
+    gap: 6px;
+    padding-block: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ebar .wrap > * {
+    flex: none;
+  }
+  .ebar .sp {
+    display: none;
+  }
+  .ebar button {
+    padding: 3px 9px;
+    font-size: 12.5px;
+  }
+}
 .ebar button {
   border: 1px solid rgb(0 0 0/0.25);
   background: rgb(255 255 255/0.35);
@@ -3640,6 +3665,12 @@ body:not(.tx-on) #body > .grp > .grid {
 #body > .grp.gwide .grid {
   grid-template-columns: repeat(auto-fill, minmax(min(var(--u), 100%), 1fr)) !important;
 }
+@media (min-width: 761px) {
+  #body > .grp.gwide > .grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--u), 100%), var(--u))) !important;
+    justify-content: start;
+  }
+}
 #body > .gfill {
   flex: 3 1 0;
   height: 0;
@@ -3650,6 +3681,46 @@ body:not(.tx-on) #body > .grp > .grid {
 }
 #body > .grp .st .ph img {
   max-width: min(100%, calc(var(--u) * 1.1));
+}
+/* grey mount hugs the stamp */
+#body .st .ph {
+  padding: 0;
+}
+#body .st .ph:has(img) {
+  background: none;
+}
+#body > .grp .st .ph img,
+#body .st .ph img {
+  background: var(--sunk);
+  padding: 8px;
+  border-radius: 10px;
+  box-sizing: content-box;
+  filter: none;
+  max-width: calc(min(100%, var(--u) * 1.1) - 16px);
+}
+#body > .grp .st .ph img {
+  max-width: calc(min(100%, var(--u) * 1.1) - 16px);
+}
+#body[data-sz="s"] .st .ph img {
+  max-height: 84px;
+  padding: 6px;
+}
+#body .st .in {
+  border-top: 0;
+}
+/* group titles */
+#body > .grp > h3 {
+  text-wrap: balance;
+  line-height: 1.4;
+}
+body:not(.edit-on) #body > .grp > h3 > span[data-tx] {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+#body > .grp:not(.gwide) > h3 {
+  font-size: 15.5px;
 }
 
 .cvbox {
@@ -3979,6 +4050,48 @@ body:not(.tx-on) #body > .grp > .grid {
   max-width: 80px;
   max-height: 96px;
   display: block;
+}
+.hx-card ul {
+  margin: 10px 0 0;
+  padding-inline-start: 20px;
+  display: grid;
+  gap: 5px;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--muted);
+  max-width: 70ch;
+}
+.hx-card ul li::marker {
+  color: var(--c);
+}
+.hx-pm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+  --pm: #3f3a63;
+}
+[data-theme="dark"] .hx-pm {
+  --pm: #b9b4e6;
+}
+.hx-pm figure {
+  margin: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.hx-pm svg {
+  opacity: 0.82;
+}
+.hx-pmn {
+  flex-basis: 100%;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+.hx-pm figcaption {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
 }
 .hx-go {
   margin-top: 10px;
