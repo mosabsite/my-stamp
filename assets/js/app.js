@@ -3349,6 +3349,10 @@ function showHistory() {
       t: "العهد العثماني",
       c: "#6b5b3e",
       p: "كانت سوريا جزءاً من الدولة العثمانية، فاستُعملت الطوابع العثمانية في مكاتب بريدها. ومن تلك الفترة بقيت أيضاً طوابع إدارة الديون العمومية العثمانية، وهي طوابع مالية كانت تُلصق على المعاملات.",
+      l: [
+        "كانت لفرنسا مكاتب بريد في اللاذقية والإسكندرونة، وأُغلقت مع كل مكاتبها في الدولة العثمانية في 13 تشرين الأول 1914.",
+        "وكان لمصر مكتب بريد في اللاذقية بين 1870 و1872.",
+      ],
     },
     {
       k: "arab",
@@ -3356,6 +3360,12 @@ function showHistory() {
       t: "الحكومة العربية",
       c: "#2f6b45",
       p: "بعد دخول القوات العربية دمشق في تشرين الأول 1918 قامت الحكومة العربية بقيادة الأمير فيصل. وُشّحت الطوابع العثمانية بعبارات عربية، ثم صدرت سنة 1920 طوابع بتصميم سوري، قبل أن تنتهي التجربة بعد معركة ميسلون في تموز 1920.",
+      l: [
+        "وُشّحت الطوابع العثمانية في دمشق بختم «الحكومة العربية»، وبعضها بقيمة جديدة بالعملة المصرية.",
+        "في 8 آذار 1920 وُشّح طابع 5 مليم الوردي بالأخضر احتفالاً باستقلال سوريا وتتويج فيصل.",
+        "استُعملت طوابع الحملة البريطانية E.E.F في سوريا من 23 أيلول 1918 حتى 23 شباط 1922.",
+        "بعد سقوط دمشق في 25 تموز 1920 وُشّح ما بقي من طوابع الحكومة العربية بعبارة «O.M.F. Syrie» وصدر سنة 1921، واستُعمل في دمشق في أيلول وتشرين الأول 1921.",
+      ],
     },
     {
       k: "fr",
@@ -3363,6 +3373,16 @@ function showHistory() {
       t: "الاحتلال الفرنسي",
       c: "#5b5a8f",
       p: "في المناطق التي سيطر عليها الفرنسيون وُشّحت الطوابع الفرنسية بأحرف T.E.O أي «أراضي العدو المحتلة» منذ تشرين الثاني 1919، ثم بعبارة O.M.F. Syrie أي «الاحتلال العسكري الفرنسي – سوريا». وقبلها بسنوات صدرت طوابع خاصة بجزيرة أرواد.",
+      l: [
+        "كان للجيش الفرنسي مكاتب بريد عسكرية ختمها «TRÉSOR ET POSTES» مع رقم المكتب: 600 في بيروت، و601 في حلب ثم بيروت، و615 في حلب منذ شباط 1920.",
+        "في 1919 ظهرت أختام الرقابة البيضوية «Passed by the Censor / O.E.T.A. West».",
+        "من المدن التي عُرفت منها رسائل بطوابع O.M.F: دمشق وحلب والإسكندرونة وتدمر.",
+        "وفي الشمال: ختم مؤقت في كلّس «Kilis Posta Pulu» في شباط 1921، وطوابع عثمانية موشّحة O.M.F في عينتاب صيف 1921.",
+      ],
+      pm: [
+        ["TRESOR ET POSTES", "حلب، مكتب 615", "* 615 *", "12 III 20"],
+        ["TRESOR ET POSTES", "بيروت، مكتب 600", "* 600 *", "3 XI 19"],
+      ],
     },
     {
       k: "man",
@@ -3370,6 +3390,17 @@ function showHistory() {
       t: "الانتداب الفرنسي",
       c: "#8a5a2b",
       p: "صدرت طوابع بأسماء «سوريا ولبنان الكبير» ثم «سوريا» تصوّر المدن والآثار مثل تدمر وحلب ودمشق، إلى جانب طوابع الدويلات كدولة العلويين واللاذقية. وفي 1934 صدرت مجموعة احتفالاً بقيام الجمهورية السورية.",
+      l: [
+        "مكاتب البريد العسكري الفرنسي: 610 في دمشق منذ 1924، و611 في اللاذقية منذ 1925، و613 في دير الزور منذ 1 نيسان 1924، و614 في الإسكندرونة منذ 1 نيسان 1924.",
+        "في 1940 كان المكتب 608 في السويداء، وختمه «SECTEUR POSTAL 608».",
+        "تغيّر اسم «العلويين» على الطوابع إلى «اللاذقية» في 15 نيسان 1930، وبطل استعمال طوابع اللاذقية في 1 آذار 1937.",
+        "بعد دخول قوات فرنسا الحرة سنة 1941 ظهرت أختام «Poste aux Armées / F.F.L.» في دمشق وبيروت، وأختام رقابة عليها صليب اللورين.",
+      ],
+      pm: [
+        ["TRESOR ET POSTES", "دمشق، مكتب 610", "* 610 *", "27 II 25"],
+        ["SECTEUR POSTAL", "السويداء 1940", "* 608 *", "8 IX 40"],
+        ["POSTE AUX ARMEES", "فرنسا الحرة 1942", "F.F.L.", "14 V 42"],
+      ],
     },
     {
       k: "sy",
@@ -3416,7 +3447,7 @@ function showHistory() {
       const b = B(e.k),
         cv = b && b.covers && b.covers[0];
       return `<li class="hx-i" style="--c:${e.c}"><div class="hx-y"><span class="num"${PX("h:" + e.k + ":y")}>${esc(PT("h:" + e.k + ":y", e.y))}</span></div><div class="hx-dot" aria-hidden="true"></div>
-        <article class="hx-card">${cv != null ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("h:" + e.k + ":t", e.t, "h2")}${PP("h:" + e.k + ":p", e.p)}${b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
+        <article class="hx-card">${cv != null ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("h:" + e.k + ":t", e.t, "h2")}${PP("h:" + e.k + ":p", e.p)}${e.l ? PL("h:" + e.k + ":l", e.l) : ""}${e.pm ? `<div class="hx-pm">${e.pm.map(([a, c, r, dt], n) => `<figure>${pmSvg(a, n, r, dt)}<figcaption>${esc(c)}</figcaption></figure>`).join("")}<small class="hx-pmn">رسم توضيحي لشكل الختم، والتاريخ فيه للمثال.</small></div>` : ""}${b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
     }).join("")}</ol>
     ${PP("h:note:p", "هذه لمحة مختصرة. التفاصيل الدقيقة لكل إصدار (التاريخ والأسنان والطباعة وأرقام الكتالوجات) موجودة في صفحة كل طابع.", "p", "pg-note")}</div>`;
   pageWire();
@@ -3425,20 +3456,21 @@ function showHistory() {
 function histSwitch() {
   return `<div class="ctry pg-ctry" role="group" aria-label="البلد"><button data-cs="sy" aria-pressed="${CTRY === "sy"}">تاريخ الطوابع السورية</button><button data-cs="lb" aria-pressed="${CTRY === "lb"}">تاريخ الطوابع اللبنانية</button></div>`;
 }
-function pmSvg(txt, n, ar) {
+function pmSvg(txt, n, ar, dt) {
   const id = "pm" + Math.random().toString(36).slice(2, 7),
     rot = [-14, 9, -5, 16][n % 4],
     d =
+      dt ||
       ["12", "3", "27", "8"][n % 4] +
-      " " +
-      ["VI", "XI", "II", "IX"][n % 4] +
-      " " +
-      ["08", "11", "96", "13"][n % 4],
+        " " +
+        ["VI", "XI", "II", "IX"][n % 4] +
+        " " +
+        ["08", "11", "96", "13"][n % 4],
     L = txt.length;
   return `<svg viewBox="0 0 120 120" width="104" height="104" direction="ltr" aria-label="${esc(txt)}" role="img"><defs><path id="${id}" d="M19 60 a41 41 0 1 1 82 0"/><path id="${id}b" d="M15 60 a45 45 0 0 0 90 0"/></defs>
   <g transform="rotate(${rot} 60 60)" fill="none" stroke="var(--pm)" stroke-width="2.4"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="31" stroke-width="1.4"/>
   <text font-family="Arial,sans-serif" font-weight="700" font-size="${L > 14 ? 9.5 : L > 9 ? 11 : 12.5}" letter-spacing="${L > 14 ? 0.4 : 1.5}" fill="var(--pm)" stroke="none" text-anchor="middle"><textPath href="#${id}" startOffset="50%">${esc(txt)}</textPath></text>
-  ${ar ? `<text font-family="Amiri,'Noto Naskh Arabic',serif" font-weight="700" font-size="13" fill="var(--pm)" stroke="none" text-anchor="middle" direction="rtl"><textPath href="#${id}b" startOffset="50%">${esc(ar)}</textPath></text>` : ""}
+  ${ar ? `<text font-family="${/[\u0600-\u06FF]/.test(ar) ? "Amiri,'Noto Naskh Arabic',serif" : "Arial,sans-serif"}" font-weight="700" font-size="${/[\u0600-\u06FF]/.test(ar) ? 13 : 11.5}" letter-spacing="${/[\u0600-\u06FF]/.test(ar) ? 0 : 1.5}" fill="var(--pm)" stroke="none" text-anchor="middle" direction="${/[\u0600-\u06FF]/.test(ar) ? "rtl" : "ltr"}"><textPath href="#${id}b" startOffset="50%">${esc(ar)}</textPath></text>` : ""}
   <text x="60" y="64" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="11" fill="var(--pm)" stroke="none">${d}</text>
   <path d="M38 50h44M38 70h44" stroke-width="1.2"/></g></svg>`;
 }
@@ -3655,7 +3687,7 @@ function showHistoryLb() {
         if (s) cv = s.k;
       }
       return `<li class="hx-i" style="--c:${e.c}"><div class="hx-y"><span class="num"${PX("hl:" + e.k + ":y")}>${esc(PT("hl:" + e.k + ":y", e.y))}</span></div><div class="hx-dot" aria-hidden="true"></div>
-        <article class="hx-card">${cv || cv === 0 ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("hl:" + e.k + ":t", e.t, "h2")}${PP("hl:" + e.k + ":p", e.p)}${e.l ? PL("hl:" + e.k + ":l", e.l) : ""}${e.pm ? `<div class="hx-pm">${e.pm.map(([a, c, r], n) => `<figure>${pmSvg(a, n, r)}<figcaption>${esc(c)}</figcaption></figure>`).join("")}<small class="hx-pmn">رسم توضيحي لشكل الختم، والتاريخ فيه للمثال.</small></div>` : ""}${first && b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
+        <article class="hx-card">${cv || cv === 0 ? `<span class="hx-st"><span data-ck="${cv}"></span></span>` : ""}<div>${PP("hl:" + e.k + ":t", e.t, "h2")}${PP("hl:" + e.k + ":p", e.p)}${e.l ? PL("hl:" + e.k + ":l", e.l) : ""}${e.pm ? `<div class="hx-pm">${e.pm.map(([a, c, r, dt], n) => `<figure>${pmSvg(a, n, r, dt)}<figcaption>${esc(c)}</figcaption></figure>`).join("")}<small class="hx-pmn">رسم توضيحي لشكل الختم، والتاريخ فيه للمثال.</small></div>` : ""}${first && b && b.cnt ? `<button class="hx-go" data-h="b${b.i}">${b.cnt.toLocaleString("en")} طابع بالكتالوج، افتح الفترة ←</button>` : ""}</div></article></li>`;
     }).join("")}</ol>
     ${PP("hl:note:p", "التواريخ والأرقام مأخوذة من الكتالوجات ومن مراجع تاريخ البريد اللبناني. التفاصيل الدقيقة لكل إصدار موجودة في صفحة كل طابع.", "p", "pg-note")}</div>`;
   pageWire();
