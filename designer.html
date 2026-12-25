@@ -3215,7 +3215,7 @@ async function arrangeAll(){
     if(done.has(tk)){ try{ src&&src.postMessage({type:'site-album-ok',token:tk},location.origin) }catch(_){} return } done.add(tk);
     const has=project&&project.years&&project.years.some(y=>(y.groups||[]).some(g=>g.stamps&&g.stamps.length));
     let ok=true; if(has) ok=confirm('رح ينفتح «'+(e.data.project.name||'الكتالوج')+'» من الموقع بدل المشروع المفتوح هلق.\n\nإذا بدك تحتفظ بمشروعك الحالي، اكبس «إلغاء»، واحفظو من «حفظ المشروع»، وبعدين افتح الكتالوج من الموقع كمان مرة.');
-    if(ok){ try{ const st=project&&project.settings; project=normalize(Object.assign({},e.data.project,st?{settings:st}:{})); project.years.forEach(y=>y.groups.forEach(g=>g.stamps.forEach(makeGray))); try{ curCat=(project.albums&&project.albums[0])||''; activeYear=null; }catch(_){} initSizes(); renderEditor(); changed(); try{ renderPreview() }catch(_){} setStatus('انفتح «'+(project.name||'')+'» من الموقع'); }
+    if(ok){ try{ const st=project&&project.settings; project=normalize(Object.assign({},e.data.project,st?{settings:st}:{})); project.years.forEach(y=>y.groups.forEach(g=>g.stamps.forEach(makeGray))); try{ curCat=(project.albums&&project.albums[0])||''; activeYear=null; }catch(_){} initSizes(); renderEditor(); changed(); try{ renderPreview() }catch(_){} try{ autoPerfSoon() }catch(_){} setStatus('انفتح «'+(project.name||'')+'» من الموقع'); }
       catch(err){ console.error(err); setStatus('ما قدرت افتح الكتالوج',true); ok=false } }
     try{ src&&src.postMessage({type:'site-album-ok',token:tk,cancel:!ok},location.origin) }catch(_){} });
 })();

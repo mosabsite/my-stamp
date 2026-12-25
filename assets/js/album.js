@@ -2587,6 +2587,18 @@
   }
 
   /* ---- admin: open a catalog in the album page designer (designer.html) to print pages and stick stamps on them ---- */
+  function albPerf(t) {
+    t = String(t || "");
+    if (!t || /غير\s*مسنن|imperf/i.test(t)) return "";
+    t = t
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/[^0-9½¼¾.,×x\s]/g, " ")
+      .replace(/×/g, "x")
+      .replace(/\s+/g, " ")
+      .trim();
+    const m = t.match(/\d+(?:[.,]\d+)?[½¼¾]?(?:\s*x\s*\d+(?:[.,]\d+)?[½¼¾]?)?/);
+    return m ? m[0].replace(/\s*x\s*/, " x ") : "";
+  }
   function albPrintCats(kind, i) {
     if (kind === "book") {
       const b = M.bookBy[i];
@@ -2633,7 +2645,9 @@
     }
     const years = new Map();
     let n = 0,
-      noimg = 0;
+      noimg = 0,
+      nsz = 0,
+      npf = 0;
     for (const c of cats) {
       const list0 = ss.filter((s) => s.cat === c.i);
       if (!list0.length) continue;
@@ -2658,16 +2672,41 @@
               (typeof thumbFor === "function" ? thumbFor(s) : null) ||
               "";
             if (!img) noimg++;
-            return {
+            const o = {
               id: "site-" + s.id,
-              value: String(s.v || ""),
+              value: s.v && s.v !== s.c ? String(s.v) : "",
               cat: String(s.c || ""),
               note: String(s.e || ""),
               img: String(img),
               owned: !!(typeof ALB !== "undefined" && ALB && ALB[s.id] && ALB[s.id].s === "have"),
             };
+            const ci = s.ci || {};
+            const sz = String(ci.sz || "")
+              .replace(/٫/g, ".")
+              .match(/(\d+(?:\.\d+)?)\s*[×x*]\s*(\d+(?:\.\d+)?)/);
+            if (sz) {
+              const w = +sz[1],
+                h = +sz[2];
+              if (w >= 8 && h >= 8 && w <= 260 && h <= 260) {
+                o.w = w;
+                o.h = h;
+                o.sizeBy = "cat";
+                nsz++;
+              }
+            }
+            const pf = albPerf(ci.pf);
+            if (pf) {
+              o.perf = pf;
+              npf++;
+            }
+            return o;
           }),
         };
+        const pfs = [...new Set(G.stamps.map((x) => x.perf || ""))];
+        if (pfs.length === 1 && pfs[0]) {
+          G.perf = pfs[0];
+          G.stamps.forEach((x) => delete x.perf);
+        }
         if (!years.has(y)) years.set(y, []);
         years.get(y).push(G);
         n += list.length;
@@ -2676,7 +2715,7 @@
     const ys = [...years]
       .map(([year, groups]) => ({ year, groups }))
       .sort((a, b) => (parseInt(a.year) || 1e9) - (parseInt(b.year) || 1e9));
-    return { project: { name, albums: [name], years: ys }, n, noimg };
+    return { project: { name, albums: [name], years: ys }, n, noimg, nsz, npf };
   }
   async function albOpenDesigner(kind, i) {
     if (!(plan && plan.admin)) return;
@@ -2706,7 +2745,9 @@
           e.data.cancel
             ? "ما انفتح الكتالوج بالمصمم (لغيتو)."
             : `انفتح «${res.project.name}» بالمصمم: ${res.n} طابع` +
-                (res.noimg ? `، منهن ${res.noimg} بلا صورة` : ""),
+                (res.nsz ? `، ${res.nsz} منهن قياسهن من الكتالوج` : "") +
+                (res.npf ? `، و${res.npf} إلهن تسنين وبينقاسو لحالهن` : "") +
+                (res.noimg ? `، و${res.noimg} بلا صورة` : ""),
         );
       }
     };
