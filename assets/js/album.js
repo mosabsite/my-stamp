@@ -2585,6 +2585,206 @@
     <div class="stv-x"><span>${days[0].slice(5)}</span><span>اليوم</span></div>
     <h3>أكتر الصفحات زيارة</h3><ol class="stp">${top.map(([p, n]) => `<li><span>${esc(nm(p))}</span><b class="num">${n.toLocaleString("en")}</b></li>`).join("") || "<li>لسا ما في بيانات</li>"}</ol>`;
   }
+
+  /* ---- admin: open a catalog in the album page designer (designer.html) to print pages and stick stamps on them ---- */
+  function albPrintCats(kind, i) {
+    if (kind === "book") {
+      const b = M.bookBy[i];
+      if (!b) return [];
+      const out = [];
+      const walk = (l) =>
+        l.forEach((c) => {
+          out.push(c);
+          walk(b.cats.filter((k) => k.parent === c.i));
+        });
+      walk(b.cats.filter((c) => c.parent == null || !b.cats.some((k) => k.i === c.parent)));
+      return out;
+    }
+    const c = M.catBy[i];
+    if (!c) return [];
+    const out = [];
+    const walk = (x) => {
+      out.push(x);
+      (x.kids || []).forEach(walk);
+    };
+    walk(c);
+    return out;
+  }
+  async function albPrintProject(kind, i, onProg) {
+    const yr = (x) => {
+      const m = String(x || "").match(/\d{4}/);
+      return m ? m[0] : "";
+    };
+    const cats = albPrintCats(kind, i);
+    const set = new Set(cats.map((c) => c.i));
+    const name = kind === "book" ? M.bookBy[i].n : M.catBy[i].n;
+    const bk = kind === "book" ? M.bookBy[i] : M.bookBy[M.catBy[i].b];
+    const ss = M.stamps.filter((s) => set.has(s.cat) && !s.hidden);
+    const packsF = [...new Set(ss.filter((s) => Number.isInteger(s.i)).map((s) => "f" + s.i))],
+      packsT = [...new Set(ss.filter((s) => Number.isInteger(s.t)).map((s) => "t" + s.t))];
+    const all = [...packsF, ...packsT];
+    let k = 0;
+    for (const p of all) {
+      k++;
+      onProg && onProg(k, all.length);
+      try {
+        await loadPack(p);
+      } catch (e) {}
+    }
+    const years = new Map();
+    let n = 0,
+      noimg = 0;
+    for (const c of cats) {
+      const list0 = ss.filter((s) => s.cat === c.i);
+      if (!list0.length) continue;
+      const byG = new Map();
+      list0.forEach((s) => {
+        if (!byG.has(s.g)) byG.set(s.g, []);
+        byG.get(s.g).push(s);
+      });
+      for (const [gi, list] of byG) {
+        const g = M.groups[gi] || {};
+        const y = yr(g.year) || yr(list[0].ly) || yr(c.y0) || "";
+        const G = {
+          id: "site:" + (g.id || gi) + "@" + c.i,
+          titleAr: String((g.t || "").trim() || c.n),
+          titleEn: String(g.en || ""),
+          date: String(g.year || ""),
+          src: name,
+          topic: c.n,
+          stamps: list.map((s) => {
+            const img =
+              (typeof picFor === "function" ? picFor(s) : null) ||
+              (typeof thumbFor === "function" ? thumbFor(s) : null) ||
+              "";
+            if (!img) noimg++;
+            return {
+              id: "site-" + s.id,
+              value: String(s.v || ""),
+              cat: String(s.c || ""),
+              note: String(s.e || ""),
+              img: String(img),
+              owned: !!(typeof ALB !== "undefined" && ALB && ALB[s.id] && ALB[s.id].s === "have"),
+            };
+          }),
+        };
+        if (!years.has(y)) years.set(y, []);
+        years.get(y).push(G);
+        n += list.length;
+      }
+    }
+    const ys = [...years]
+      .map(([year, groups]) => ({ year, groups }))
+      .sort((a, b) => (parseInt(a.year) || 1e9) - (parseInt(b.year) || 1e9));
+    return { project: { name, albums: [name], years: ys }, n, noimg };
+  }
+  async function albOpenDesigner(kind, i) {
+    if (!(plan && plan.admin)) return;
+    const w = window.open("designer.html#site", "_blank");
+    if (!w) {
+      toast("المتصفح منع فتح نافذة جديدة. اسمح بالنوافذ المنبثقة لهالموقع وجرّب كمان مرة.");
+      return;
+    }
+    toast("عم جهّز الكتالوج للمصمم…");
+    let res;
+    try {
+      res = await albPrintProject(kind, i, (a, b) => {
+        if (a === 1 || a % 5 === 0 || a === b) toast(`عم حمّل صور الطوابع… ${a}/${b}`);
+      });
+    } catch (e) {
+      toast("ما زبط تجهيز الكتالوج");
+      return;
+    }
+    const token = Date.now() + "-" + Math.random().toString(36).slice(2);
+    let acked = false;
+    const onMsg = (e) => {
+      if (e.origin !== location.origin || !e.data || e.data.token !== token) return;
+      if (e.data.type === "site-album-ok") {
+        acked = true;
+        window.removeEventListener("message", onMsg);
+        toast(
+          e.data.cancel
+            ? "ما انفتح الكتالوج بالمصمم (لغيتو)."
+            : `انفتح «${res.project.name}» بالمصمم: ${res.n} طابع` +
+                (res.noimg ? `، منهن ${res.noimg} بلا صورة` : ""),
+        );
+      }
+    };
+    window.addEventListener("message", onMsg);
+    let tries = 0;
+    const send = () => {
+      if (acked || w.closed || tries++ > 120) {
+        window.removeEventListener("message", onMsg);
+        return;
+      }
+      try {
+        w.postMessage({ type: "site-album", token, project: res.project }, location.origin);
+      } catch (e) {}
+      setTimeout(send, 700);
+    };
+    send();
+  }
+  function albPrintBtn() {
+    try {
+      if (!(plan && plan.admin) || !view || (view.kind !== "book" && view.kind !== "cat")) return;
+      const ph = document.querySelector("#app .phead");
+      if (!ph || ph.querySelector(".albprint")) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "albprint";
+      b.textContent = "🖨 صفحات ألبوم للطباعة";
+      b.title = "افتح هالكتالوج بمصمم الألبومات لتطبع صفحات وتلزق عليها الطوابع (بس للمدير)";
+      b.onclick = () => albOpenDesigner(view.kind, view.kind === "book" ? view.bi : view.ci);
+      ph.appendChild(b);
+    } catch (e) {}
+  }
+  {
+    const _aa = window.albAfter;
+    window.albAfter = function () {
+      try {
+        _aa && _aa();
+      } catch (e) {}
+      try {
+        albPrintBtn();
+      } catch (e) {}
+    };
+  }
+  function albPrintPanel() {
+    const wrap = $("#app .admpg");
+    if (!wrap || !(plan && plan.admin)) return;
+    let box = $("#al-print");
+    if (!box) {
+      box = document.createElement("section");
+      box.className = "admin";
+      box.id = "al-print";
+      wrap.appendChild(box);
+    }
+    const bks = M.books.filter((b) => b.cats && b.cats.length && b.cnt);
+    const row = (b) =>
+      `<li><span>${esc(b.n)} <small>${b.cnt.toLocaleString("en")} طابع</small></span><button type="button" data-ap="${b.i}">افتح بالمصمم</button></li>`;
+    box.innerHTML = `<h2>صفحات ألبوم للطباعة</h2><p class="note">كل كتالوج بينفتح بمصمم الألبومات بصفحة جديدة، مع صور الطوابع. بتعدّل القياسات والترتيب والشكل متل ما بدك، وبعدين «طباعة / PDF». فيك كمان تفتح قسم لحالو من زر «صفحات ألبوم للطباعة» بصفحة القسم.</p>
+    <h3>سوريا</h3><ul class="aplist">${bks
+      .filter((b) => (b.country || "sy") === "sy")
+      .map(row)
+      .join("")}</ul><h3>لبنان</h3><ul class="aplist">${bks
+      .filter((b) => b.country === "lb")
+      .map(row)
+      .join("")}</ul>`;
+    box
+      .querySelectorAll("[data-ap]")
+      .forEach((x) => (x.onclick = () => albOpenDesigner("book", +x.dataset.ap)));
+  }
+  {
+    const _aa = window.albAfter;
+    window.albAfter = function () {
+      try {
+        _aa && _aa();
+      } catch (e) {}
+      try {
+        if (location.hash === "#admin") albPrintPanel();
+      } catch (e) {}
+    };
+  }
 })();
 
 /* ===== تحرير مبسّط: اضغط الطابع لتعديله، و«⋯ خيارات» للمجموعة، ونقل بالبحث ===== */
